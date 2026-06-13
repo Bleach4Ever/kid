@@ -898,6 +898,21 @@ window.__world = {
 };
 bus.on('pet', () => { window.__world.lastPet++; });
 
+// 群体欢呼：一群开心的同类聚在一起 → 就近 5 只依次蹦跳庆祝（接力，复用合唱的错峰手法）
+bus.on('cheer', ({ species, x, z }) => {
+  const members = [];
+  for (const e of entities) {
+    if (!e.isDinosaur || !e.alive || e.consumed || e.flying || e.swimming) continue;
+    if (e.species !== species || e.lifeState === 'sleeping') continue;
+    const d2 = (e.object3d.position.x - x) ** 2 + (e.object3d.position.z - z) ** 2;
+    if (d2 < 30) members.push({ e, d2 }); // ~5.5u 内
+  }
+  members.sort((a, b) => a.d2 - b.d2);
+  members.slice(0, 5).forEach((m, i) => {
+    setTimeout(() => m.e.startEmote?.('cheer', ctx), 120 * i);
+  });
+});
+
 // ---------------- 装配完成：启用开始按钮（开始页本身就是加载屏） ----------------
 const startBtn = document.getElementById('start-btn');
 startBtn.dataset.i18n = 'splash.start';

@@ -954,6 +954,63 @@ const nestLand = await page.evaluate(() => {
   };
 });
 
+// ---------------- Wave 1：恐龙互动（互玩 / 好朋友持久化 / 群体欢呼）----------------
+// 互玩：两只同种同伴配对开玩 → 进入 social-play，结束时追逐方发一次 'play' 事件
+const playState = await page.evaluate(async () => {
+  const w = window.__world;
+  w.restoreWorld({ preset: 'park', skyIndex: 0, entities: [
+    { k: 'dino', s: 'triceratops', x: 0, z: 0, age: 80, egg: 999, hunger: 999 },
+    { k: 'dino', s: 'triceratops', x: 1.6, z: 0, age: 80, egg: 999, hunger: 999 },
+  ] });
+  w.timeOfDay.restore(12); w.sky.snapTo(12); // 白天，社交行为才发生（夜里要睡觉）
+  let played = 0; w.bus.on('play', () => played++);
+  const [a, b] = w.entities.filter((e) => e.isDinosaur);
+  a._playWith = b; b._playWith = a; a._playT = b._playT = 0.5; // 直接配对一小局，避免依赖随机概率
+  await new Promise((r) => setTimeout(r, 220));
+  const inPlay = a.lifeState === 'social-play' || b.lifeState === 'social-play';
+  await new Promise((r) => setTimeout(r, 800)); // 让 _playT 走完 → 发出 'play'
+  return { inPlay, played };
+});
+
+// 好朋友：抚摸到阈值 → isBestFriend + 存档带 bf；用带 bf 的存档往返恢复后仍是好朋友，旧档默认非好友
+const bondState = await page.evaluate(() => {
+  const w = window.__world;
+  w.restoreWorld({ preset: 'park', skyIndex: 0, entities: [
+    { k: 'dino', s: 'stegosaurus', x: 0, z: 0, age: 80, egg: 999, hunger: 999 },
+  ] });
+  const dino = w.entities.find((e) => e.isDinosaur);
+  let befriended = 0; w.bus.on('befriend', () => befriended++);
+  for (let i = 0; i < 5; i++) dino.pet(w.ctx);
+  const saved = dino.getSaveState();
+  // 往返：带 bf 的存档 → 恢复后仍好友；不带 bf 的旧档记录 → 默认非好友
+  w.restoreWorld({ preset: 'park', skyIndex: 0, entities: [saved, { k: 'dino', s: 'stegosaurus', x: 6, z: 0, age: 80 }] });
+  const restored = w.entities.find((e) => e.isDinosaur && e.getSaveState().bf === 1);
+  const plain = w.entities.find((e) => e.isDinosaur && e.getSaveState().bf !== 1);
+  return {
+    becameFriend: dino.isBestFriend === true,
+    befriendEvent: befriended,
+    savedBf: saved.bf, savedPc: saved.pc,
+    restoredFriend: !!restored && restored.isBestFriend === true,
+    oldSaveDefault: !!plain && plain.isBestFriend === false,
+  };
+});
+
+// 群体欢呼：直接触发 cheer 事件 → main.js 处理器让就近同类依次播放 cheer 表情（接力）
+const cheerState = await page.evaluate(async () => {
+  const w = window.__world;
+  w.restoreWorld({ preset: 'park', skyIndex: 0, entities: [
+    { k: 'dino', s: 'parasaurolophus', x: 0, z: 0, age: 80, egg: 999, hunger: 999 },
+    { k: 'dino', s: 'parasaurolophus', x: 1, z: 0, age: 80, egg: 999, hunger: 999 },
+    { k: 'dino', s: 'parasaurolophus', x: 0, z: 1, age: 80, egg: 999, hunger: 999 },
+  ] });
+  w.timeOfDay.restore(12); w.sky.snapTo(12);
+  let cheered = 0; w.bus.on('cheer', () => cheered++);
+  w.bus.emit('cheer', { species: 'parasaurolophus', x: 0, z: 0 });
+  await new Promise((r) => setTimeout(r, 700)); // 处理器错峰 0~480ms 调 startEmote
+  const anyCheer = w.entities.some((e) => e.isDinosaur && e.emoteKind === 'cheer');
+  return { cheered, anyCheer };
+});
+
 // ---------------- 阶段 9：健壮性 + PWA（刻意制造错误的段落必须放在最后） ----------------
 // 此前的完整流程必须零报错；从这里开始的错误是测试自己制造的
 const cleanConsoleErrors = consoleErrors.length;
@@ -1046,6 +1103,9 @@ console.log('pet click:', petTarget.lastPetBefore, '->', petResult);
 console.log('pterosaur roost + mosasaurus predator:', roostPredator);
 console.log('no cannibalism (same-species safe):', noCannibalism);
 console.log('nest on land (not in water):', nestLand);
+console.log('dino-to-dino play:', playState);
+console.log('best-friend bond + persistence:', bondState);
+console.log('group cheer:', cheerState);
 console.log('pedia unlock:', pediaUnlock);
 console.log('pedia modal:', pediaModal);
 console.log('pedia close + place:', beforePlaceCount, '->', afterPlaceCount);
@@ -1232,6 +1292,19 @@ if (!noCannibalism.babyTrexAlive || noCannibalism.raptorAlive) {
 }
 if (!nestLand.found || !nestLand.waterPreferred || !nestLand.nestOnLand) {
   console.error('\n❌ nest was built in water instead of on land', nestLand);
+  process.exit(1);
+}
+if (!playState.inPlay || playState.played < 1) {
+  console.error('\n❌ dino-to-dino play did not enter social-play / emit play event', playState);
+  process.exit(1);
+}
+if (!bondState.becameFriend || bondState.befriendEvent !== 1 || bondState.savedBf !== 1 ||
+    !bondState.restoredFriend || !bondState.oldSaveDefault) {
+  console.error('\n❌ best-friend bond / save round-trip / old-save default broken', bondState);
+  process.exit(1);
+}
+if (cheerState.cheered < 1 || !cheerState.anyCheer) {
+  console.error('\n❌ group cheer event did not propagate to nearby dinos', cheerState);
   process.exit(1);
 }
 if (!raptorUnlockedByFeed) {

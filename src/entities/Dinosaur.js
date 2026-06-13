@@ -15,12 +15,14 @@ const GROW_SECONDS = 90;   // 仅靠年龄长到成年所需秒数（更长一�
 const FEED_GROWTH = 0.12;  // 手动喂一口的成长量（主推手）
 const EAT_GROWTH = 0.05;   // 自动觅食一餐的成长量（次要）
 const WEAN_AGE = 60;       // 宝宝跟随领队成群的年龄上限，之后断奶独立漫游
+const BEST_FRIEND_PETS = 5; // 反复抚摸到此次数 → 升级为「好朋友」（持久化 + 头顶爱心）
 const eyeMat = new THREE.MeshStandardMaterial({ color: '#30283a', roughness: 0.7 });
 const eyeShineMat = new THREE.MeshBasicMaterial({ color: '#ffffff' }); // 眼睛高光小点，整体更萌
 const toothMat = new THREE.MeshStandardMaterial({ color: '#fff8df', flatShading: true });
 const catchFishMat = new THREE.MeshStandardMaterial({ color: '#ff9e6b', flatShading: true, roughness: 0.7 });
 const zzzMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthTest: false });
 const HEART_COLORS = ['#ff6f9c', '#ff9ec4', '#ffd3e2'];
+const heartMarkerMat = new THREE.MeshBasicMaterial({ color: '#ff5f93', depthTest: false }); // 好朋友头顶常驻的小爱心
 // 泥点（洗澡玩法）：共享小球几何/材质，恐龙偶尔沾上、用泡泡洗掉
 const mudGeo = new THREE.IcosahedronGeometry(0.13, 0);
 mudGeo.userData.shared = true;
@@ -894,6 +896,29 @@ export function createDinosaur(species, saved = null, opts = {}) {
   let muddyTimer = 50 + Math.random() * 40;   // 沾泥/干掉的计时（洗澡玩法）
   let mudGroup = null;                       // 泥点容器（懒建）
   let raisedEmitted = age >= 60; // 读档的成年龙不再重复发 raised
+  // 社交（恐龙之间互动）：节流扫描 + 互玩 + 群体欢呼，全部只在「漫游闲时」分支跑，错峰避免同帧扎堆
+  let socialScan = 0.4 + Math.random() * 1.0; // 社交扫描节流计时（抖动，避免全体同帧扫描）
+  let socialNeighbor = null;                  // 缓存：最近可一起玩的同种同伴
+  let socialCount = 0;                         // 缓存：附近开心同类数量（群体欢呼判定）
+  let playPulse = 0;                           // 互玩时冒爱心的节拍
+  let cheerCool = 6 + Math.random() * 8;       // 群体欢呼冷却，防止反复刷
+  let bestFriendMarker = null;                 // 好朋友头顶爱心标记（懒建）
+  // 好朋友：被反复抚摸建立的羁绊，持久化（旧档无 bf/pc 字段 → 默认非好友、计数 0）
+  wrapper.isBestFriend = saved?.bf === 1;
+  wrapper._petCount = Number.isFinite(saved?.pc) ? saved.pc : 0;
+
+  // 好朋友头顶的小爱心标记（懒建，仅成为好友后出现）
+  function ensureBestFriendMarker() {
+    if (bestFriendMarker) return bestFriendMarker;
+    const m = new THREE.Group();
+    const heart = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 0), heartMarkerMat);
+    m.add(heart);
+    m.position.set(0, 2.6, 0);
+    m.renderOrder = 21;
+    group.add(m);
+    bestFriendMarker = m;
+    return m;
+  }
 
   function growthFactor() {
     // 年龄把宝宝带到成年(1.0)；喂食/进食的 foodGrowth 再往上推，上界收口到 MAX_GROWTH
@@ -1126,11 +1151,14 @@ export function createDinosaur(species, saved = null, opts = {}) {
     yawn: ['#cfe8ff', '#ffffff', '#e8f4ff'],
     startled: ['#ffffff', '#ffd9d9'],
     tickle: ['#fff0a8', '#ffd3e2', '#c8ffd8'],
+    play: ['#ff8fb1', '#ffd45e', '#7ad7ff', '#ffffff'],
+    cheer: ['#ff8fb1', '#ffd45e', '#b58cff', '#7ad7ff', '#ff9f5e', '#ffffff'],
   };
-  const HOP_EMOTES = new Set(['eat', 'pet', 'hiccup', 'tickle']);
+  const HOP_EMOTES = new Set(['eat', 'pet', 'hiccup', 'tickle', 'play', 'cheer']);
   wrapper.startEmote = (type, ctx) => {
     if (!wrapper.alive || wrapper.consumed) return;
     emoteKind = type;
+    wrapper.emoteKind = type; // 暴露当前 emote 类型，供冒烟测试观测（互玩/欢呼）
     if (!wrapper.flying && HOP_EMOTES.has(type)) emoteTime = 0; // 仅这几种做小跳
     if (hybrid && HOP_EMOTES.has(type)) hybrid.react('Jump');  // 模型物种：开心地骨骼跳一下
     if (type === 'yawn') ctx?.audio?.playYawn?.();
@@ -1167,6 +1195,18 @@ export function createDinosaur(species, saved = null, opts = {}) {
     wrapper.startEmote('pet', ctx);
     ctx.audio.playCry(species);
     ctx.bus.emit('pet', { species });
+    // 好朋友羁绊：反复抚摸到阈值 → 升级为好朋友，头顶常驻小爱心 + 一次闪亮庆祝
+    wrapper._petCount = (wrapper._petCount || 0) + 1;
+    if (!wrapper.isBestFriend && wrapper._petCount >= BEST_FRIEND_PETS) {
+      wrapper.isBestFriend = true;
+      ensureBestFriendMarker();
+      ctx.audio?.playSparkle?.();
+      const p = group.position;
+      ctx.particles?.burst({ x: p.x, y: p.y + wrapper.size * 1.7, z: p.z }, {
+        count: 18, colors: HEART_COLORS, speed: 1.8, gravity: -1.4, life: 1.2, size: 0.24,
+      });
+      ctx.bus.emit('befriend', { species });
+    }
   };
 
   // 合唱呼应：被点的恐龙叫完，附近同伴依次「应和」——叫一声 + 点头 + 头顶冒小音符
@@ -1285,6 +1325,14 @@ export function createDinosaur(species, saved = null, opts = {}) {
     const breathe = 1 + Math.sin((age + breathePhase) * 2.2) * 0.02;
     group.scale.setScalar(visualScale * breathe);
     sleepMarker.visible = false;
+
+    // 好朋友：头顶小爱心轻轻浮动 + 慢慢转（持久标记，让孩子认得自己最爱的那只）
+    if (wrapper.isBestFriend) {
+      const m = ensureBestFriendMarker();
+      m.visible = true;
+      m.position.y = 2.6 + Math.sin(ctx.time * 2 + breathePhase) * 0.16;
+      m.children[0].rotation.y += dt * 1.6;
+    }
 
     // sparkle 变体：每 2.5-4s 滴落 3 颗金色微粒（走共享粒子池，开销可忽略）
     if (variantCfg?.flair && ctx.particles) {
@@ -1867,6 +1915,96 @@ export function createDinosaur(species, saved = null, opts = {}) {
       hiccupTimer = 25 + Math.random() * 55;
       wrapper.startEmote('hiccup', ctx);
     }
+
+    // ---- 社交：每 ~1.2s 节流扫一次同种同伴，缓存「最近可玩同伴 / 附近开心同类数 / 跟队序号」----
+    // 仅在漫游闲时跑（觅食/睡觉/产蛋等已在上面早退），开销与既有 _leaderScan 同级，不新增每帧全局扫描
+    if (cheerCool > 0) cheerCool -= dt;
+    socialScan -= dt;
+    if (socialScan <= 0) {
+      socialScan = 1.0 + Math.random() * 0.6;
+      let near = null, nd = 36, happy = 0, slot = 0; // 6u 找同伴；5u 内统计开心同类
+      for (const e of ctx.entities) {
+        if (e === wrapper || !e.isDinosaur || !e.alive || e.consumed) continue;
+        if (e.flying || e.swimming || e.species !== species) continue;
+        const dx = e.object3d.position.x - group.position.x;
+        const dz = e.object3d.position.z - group.position.z;
+        const d2 = dx * dx + dz * dz;
+        const playful = e.lifeState === 'wandering' || e.lifeState === 'social-play';
+        if (d2 < 25 && playful) happy++;
+        if (d2 < nd && playful && !e._playWith) { nd = d2; near = e; }
+        // 跟队成线：同一领队、id 比我小的同伴排在我前面 → 决定我在队伍里的序号
+        if (wrapper._leader && e._leader === wrapper._leader && e.object3d.id < wrapper.object3d.id) slot++;
+      }
+      socialNeighbor = near;
+      socialCount = happy;
+      wrapper._paradeSlot = slot;
+      // 发起互玩：闲着 + 有同伴 + 双方都没在玩（幼体爱玩、成年偶尔）
+      if (!wrapper._playWith && socialNeighbor) {
+        const chance = age < WEAN_AGE ? 0.55 : 0.14;
+        if (Math.random() < chance) {
+          const dur = 2.4 + Math.random() * 1.2;
+          wrapper._playWith = socialNeighbor; wrapper._playT = dur;
+          socialNeighbor._playWith = wrapper; socialNeighbor._playT = dur;
+          playPulse = 0;
+        }
+      }
+      // 群体欢呼：≥3 只开心同类聚在一起 → 最小 id 者发起一次集体庆祝（接力蹦跳 + 叫声）
+      if (socialCount >= 3 && cheerCool <= 0 && !wrapper._playWith) {
+        let lowest = true;
+        for (const e of ctx.entities) {
+          if (e === wrapper || !e.isDinosaur || !e.alive || e.consumed) continue;
+          if (e.flying || e.swimming || e.species !== species) continue;
+          const dx = e.object3d.position.x - group.position.x;
+          const dz = e.object3d.position.z - group.position.z;
+          if (dx * dx + dz * dz < 25 && e.object3d.id < wrapper.object3d.id) { lowest = false; break; }
+        }
+        if (lowest) {
+          cheerCool = 16 + Math.random() * 10;
+          ctx.bus.emit('cheer', { species, n: socialCount, x: group.position.x, z: group.position.z });
+        }
+      }
+    }
+
+    // ---- 互玩：和同伴你追我赶 + 冒爱心（纯玩耍、无输赢；id 小的追、id 大的原地欢蹦）----
+    if (wrapper._playT > 0) {
+      wrapper._playT -= dt;
+      const mate = wrapper._playWith;
+      if (!mate || !mate.alive || mate.consumed || mate._playWith !== wrapper || mate.lifeState === 'sleeping') {
+        wrapper._playWith = null; wrapper._playT = 0; // 同伴没了/不再配对 → 结束
+      } else {
+        wrapper.lifeState = 'social-play';
+        wrapper.target = null;
+        alertMarker.visible = false;
+        const mp = mate.object3d.position;
+        const dx = mp.x - group.position.x, dz = mp.z - group.position.z;
+        const dist = Math.hypot(dx, dz) || 1;
+        const chaser = wrapper.object3d.id < mate.object3d.id;
+        if (chaser && dist > 1.5) {
+          moveToward({ x: mp.x, z: mp.z }, dt, ctx.terrain, 1.4); // 追上去
+        } else {
+          group.rotation.y = Math.atan2(dx, dz); // 面向同伴，原地欢快蹦跳
+          const bob = Math.abs(Math.sin(ctx.time * 7 + breathePhase));
+          const gy = Math.max(ctx.seaLevel, ctx.terrain.getHeightAt(group.position.x, group.position.z));
+          group.position.y = gy + bob * wrapper.size * 0.32;
+          group.scale.set(visualScale * (1 + bob * 0.05), visualScale * (1 - bob * 0.04), visualScale * (1 + bob * 0.05));
+        }
+        playPulse -= dt;
+        if (playPulse <= 0 && ctx.particles) {
+          playPulse = 0.5 + Math.random() * 0.4;
+          const p = group.position;
+          ctx.particles.burst({ x: p.x, y: p.y + wrapper.size * 1.3, z: p.z }, {
+            count: 5, colors: EMOTE_PALETTE.play, speed: 1.2, gravity: -1.2, life: 1.0, size: 0.17,
+          });
+          if (Math.random() < 0.35) ctx.audio?.playGiggle?.(false);
+        }
+        if (wrapper._playT <= 0) {
+          wrapper._playWith = null;
+          if (chaser) ctx.bus.emit('play', { species }); // 一局玩耍结束（仅追逐方发一次，避免重复计数）
+        }
+        return;
+      }
+    }
+
     // 跟随领队：宝宝就近认一只成年同类当领队，落后了就一路小跑追上去 → 肉眼可见的跟随队列
     if (age < WEAN_AGE) {
       if (wrapper._leader && (!wrapper._leader.alive || wrapper._leader.consumed)) wrapper._leader = null;
@@ -1889,7 +2027,13 @@ export function createDinosaur(species, saved = null, opts = {}) {
         const lp = wrapper._leader.object3d.position;
         const ld = Math.hypot(lp.x - group.position.x, lp.z - group.position.z);
         if (ld > 3.5) {
-          wanderTarget = { x: lp.x, z: lp.z }; // 落后了 → 直接追领队
+          // 落后了 → 排到领队身后（按队伍序号错开），一家子拉成一条小队列而不是挤成一团
+          const lr = wrapper._leader.object3d.rotation.y;
+          const back = 1.6 + (wrapper._paradeSlot || 0) * 1.4;
+          wanderTarget = {
+            x: clamp(lp.x - Math.sin(lr) * back, -BOUND, BOUND),
+            z: clamp(lp.z - Math.cos(lr) * back, -BOUND, BOUND),
+          };
         } else if (ld < 1.8 && nuzzleCool <= 0) {
           // 挨着领队了：蹭一下冒爱心，领队放慢脚步等等它（亲子萌时刻）
           nuzzleCool = 6 + Math.random() * 4;
@@ -1933,6 +2077,8 @@ export function createDinosaur(species, saved = null, opts = {}) {
     // Infinity（翼龙）无法过 JSON，省略后读档时按物种重新取默认值
     if (Number.isFinite(wrapper.hungerTimer)) state.hunger = r(wrapper.hungerTimer);
     if (variant) state.vr = variant;
+    if (wrapper.isBestFriend) state.bf = 1;            // 好朋友标记（旧档无此字段 → 读回默认非好友）
+    if (wrapper._petCount) state.pc = Math.round(wrapper._petCount);
     return state;
   };
 

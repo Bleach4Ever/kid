@@ -26,6 +26,8 @@ const TEMPLATES = [
   { id: 'rain', icon: '🌧️', count: 1, match: (type, p) => type === 'action' && p.id === 'rain' },
   { id: 'pet', icon: '💗', count: 3, match: (type) => type === 'pet' },
   { id: 'eat', icon: '😋', count: 2, match: (type) => type === 'eat' },
+  { id: 'play', icon: '🤍', count: 1, match: (type) => type === 'play' },       // 看见两只恐龙一起玩
+  { id: 'befriend', icon: '💞', count: 1, match: (type) => type === 'befriend' }, // 和一只恐龙成为好朋友
   {
     id: 'petSpecies', species: true, badge: '💗', count: 2,
     match: (type, p, q) => type === 'pet' && p.species === q.species,
@@ -59,7 +61,7 @@ export class Quests {
     this._applyUnlocks(profile.get('unlocks', []));
     this._applyTitles();
     onLangChange(() => this._applyTitles());
-    for (const type of ['place', 'hatch', 'sculpt', 'eat', 'pet', 'action', 'raised']) {
+    for (const type of ['place', 'hatch', 'sculpt', 'eat', 'pet', 'action', 'raised', 'play', 'befriend']) {
       bus.on(type, (payload) => this._onEvent(type, payload));
     }
     while (this.active.length < ACTIVE_COUNT) this._draw();
