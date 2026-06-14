@@ -1133,6 +1133,22 @@ const seasonState = await page.evaluate(() => {
   return { winterId, winterTint, autumnId, summerCleared };
 });
 
+// 空中氛围：白天滋生蝴蝶（陆地上空）+ 可手动放飞一群鸟；纯装饰、不进 entities
+const ambientState = await page.evaluate(async () => {
+  const w = window.__world;
+  w.restoreWorld({ preset: 'park', skyIndex: 0, entities: [] });
+  w.timeOfDay.restore(12); w.sky.snapTo(12);
+  w.ambientLife.setPreset();
+  const eBefore = w.entities.length;
+  // 快速催生几只（绕过 1.2s 节流）
+  for (let i = 0; i < 8; i++) w.ambientLife._spawnButterfly();
+  w.ambientLife.update(0.1, w.ctx);
+  const butterflies = w.ambientLife.butterflies.length;
+  w.ambientLife._launchFlock();
+  const flock = !!w.ambientLife.flock;
+  return { butterflies, flock, entitiesUnchanged: w.entities.length === eBefore };
+});
+
 // 蛇颈龙：放进深水 → 跑游泳 AI（含跃出捕翼龙的 breach 分支）、贴近水面、不报错
 const plesioSwim = await page.evaluate(async () => {
   const w = window.__world;
@@ -1305,6 +1321,7 @@ console.log('night sleep:', sleepState);
 console.log('pet click:', petTarget.lastPetBefore, '->', petResult);
 console.log('pterosaur roost + sea predator:', roostPredator);
 console.log('plesiosaurus swims:', plesioSwim);
+console.log('ambient sky life:', ambientState);
 console.log('no cannibalism (same-species safe):', noCannibalism);
 console.log('nest on land (not in water):', nestLand);
 console.log('dino-to-dino play:', playState);
@@ -1574,6 +1591,10 @@ if (!photoState.visible || !photoState.ok || photoState.count !== 1 || !photoSta
 }
 if (!plesioSwim.swimming || !plesioSwim.nearSurface) {
   console.error('\n❌ plesiosaurus did not swim near the surface (swimming AI broken)', plesioSwim);
+  process.exit(1);
+}
+if (ambientState.butterflies < 1 || !ambientState.flock || !ambientState.entitiesUnchanged) {
+  console.error('\n❌ ambient sky life (butterflies/flock) broken or leaked into entities', ambientState);
   process.exit(1);
 }
 if (!raptorUnlockedByFeed) {

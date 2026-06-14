@@ -37,6 +37,7 @@ import { rollVariant, VARIANTS } from './entities/Variants.js';
 import { MysteryEggs } from './systems/MysteryEggs.js';
 import { SeaLife } from './systems/SeaLife.js';
 import { Seasons } from './systems/Seasons.js';
+import { AmbientLife } from './systems/AmbientLife.js';
 import { SEA_BUILDERS, SEABED_KINDS, deepWaterTarget } from './entities/SeaCreatures.js';
 import { TimeOfDay } from './systems/TimeOfDay.js';
 import { Clock } from './ui/Clock.js';
@@ -479,6 +480,7 @@ function spawnSeaCreature(kind) {
 }
 const seaLife = new SeaLife({ terrain, quality, spawnCreature: spawnSeaCreature });
 const seasons = new Seasons({ terrain, particles, bus }); // 四季缓慢轮转（春花/秋叶/冬雪）
+const ambientLife = new AmbientLife({ scene: stage.scene, terrain, quality }); // 白天空中氛围：蝴蝶/蜻蜓/鸟群
 
 function spawnPoop(dinosaur) {
   const direction = new THREE.Vector3(0, 0, -1)
@@ -500,6 +502,7 @@ function applyWorldPreset(preset) {
   clearEntities();
   terrain.generate(currentPreset);
   seaLife?.setPreset(); // 重新探测深水，海洋生物随新地形重新生成
+  ambientLife?.setPreset(); // 空中氛围生物随新地形重置
   for (const [kind, x, z] of PRESET_ENTITIES[currentPreset]) {
     placePresetEntity(kind, x, z);
   }
@@ -960,6 +963,7 @@ function loop() {
     if (gameStarted) mysteryEggs.update(dt); // 开始页期间不投放神秘蛋
     if (gameStarted) seaLife.update(dt); // 开始页期间不刷海洋生物
     if (gameStarted) seasons.update(dt); // 四季轮转 + 季节落物
+    if (gameStarted) ambientLife.update(dt, ctx); // 白天蝴蝶/蜻蜓/鸟群
     if (gameStarted) maintainPredators(dt); // 翼龙多了就召唤沧龙天敌
     particles.update(dt);
     for (const e of entities) e.update(dt, ctx);
@@ -1006,6 +1010,7 @@ window.__world = {
   mysteryEggs,
   seaLife,
   seasons,
+  ambientLife,
   timeOfDay,
   clock,
   variants: { roll: rollVariant, VARIANTS },
