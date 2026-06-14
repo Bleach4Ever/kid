@@ -384,17 +384,19 @@ function buildPlesiosaurus(bodyMat, accentMat) {
 function buildAmargasaurus(bodyMat, accentMat) {
   const g = new THREE.Group();
   mesh(new THREE.IcosahedronGeometry(0.62, 1), bodyMat, g, [0, 1.0, -0.1], [1, 0.78, 1.5]);
-  const neck = mesh(new THREE.CylinderGeometry(0.16, 0.3, 1.7, 7), bodyMat, g, [0, 1.5, 0.65]);
-  neck.rotation.x = -0.62;
-  const head = mesh(new THREE.IcosahedronGeometry(0.24, 1), bodyMat, g, [0, 2.05, 1.3], [0.9, 0.75, 1.2]);
+  // 前伸上扬的脖子：rotation.x 取正，顶端朝前(+z)与头相接（之前取负导致头悬空脱节）
+  const neck = mesh(new THREE.CylinderGeometry(0.16, 0.3, 1.7, 7), bodyMat, g, [0, 1.45, 0.55]);
+  neck.rotation.x = 0.8;
+  const head = mesh(new THREE.IcosahedronGeometry(0.24, 1), bodyMat, g, [0, 2.05, 1.2], [0.9, 0.75, 1.3]);
   addEyes(head, 0.06, 0.2, 0.13, 0.05);
-  for (let i = 0; i < 7; i++) { // 一排高神经棘，沿脖背朝后斜立
+  // 招牌：脖背两排高神经棘（从头后一路排到背中部，越往后越矮）
+  for (let i = 0; i < 7; i++) {
     const t = i / 6;
-    const ny = lerp(1.55, 1.95, t), nz = lerp(1.05, -0.2, t);
-    const h = 0.55 - t * 0.25;
+    const ny = lerp(1.95, 1.45, t), nz = lerp(1.0, -0.7, t);
+    const h = lerp(0.85, 0.45, t);
     for (const side of [-1, 1]) {
-      const spine = mesh(new THREE.ConeGeometry(0.05, h, 5), accentMat, g, [side * 0.1, ny + h * 0.35, nz]);
-      spine.rotation.x = -0.9;
+      const spine = mesh(new THREE.ConeGeometry(0.05, h, 5), accentMat, g, [side * 0.12, ny + h * 0.45, nz]);
+      spine.rotation.x = -0.2; // 略朝后斜
     }
   }
   addLegs(g, bodyMat, [[-0.4, -0.55], [0.4, -0.55], [-0.4, 0.42], [0.4, 0.42]], 0.95, 0.14);
@@ -491,11 +493,11 @@ function buildPredator(bodyMat, accentMat, small, opts = {}) {
       brow.rotation.x = -0.6;
     }
   }
-  if (opts.horns) { // 食肉牛龙的标志性牛角：眼上方两根外撇的角
+  if (opts.horns) { // 食肉牛龙的标志性牛角：眼上方两根粗壮外撇的角
     for (const side of [-1, 1]) {
-      const horn = mesh(new THREE.ConeGeometry(0.06, 0.36, 6), toothMat, head, [side * 0.26, 0.3, 0.12]);
-      horn.rotation.z = side * -0.5;
-      horn.rotation.x = -0.2;
+      const horn = mesh(new THREE.ConeGeometry(0.09, 0.5, 6), toothMat, head, [side * 0.3, 0.34, 0.12]);
+      horn.rotation.z = side * -0.65; // 更外撇、更牛角
+      horn.rotation.x = -0.3;
     }
   }
   const legs = [];
@@ -645,13 +647,16 @@ function buildSpinosaurus(bodyMat, accentMat) {
 
 // 镰刀龙：圆滚滚的浅色绒毛肚 + 每只手臂 3 根下垂长爪
 function buildTherizinosaurus(bodyMat, accentMat) {
-  const model = buildPredator(bodyMat, accentMat, true);
+  const model = buildPredator(bodyMat, accentMat, true); // 双足底座
   const g = model.group;
-  mesh(new THREE.IcosahedronGeometry(0.42, 1), accentMat, g, [0, 0.78, 0.3], [0.85, 0.72, 0.9]);
+  // 圆滚滚的大肚子
+  mesh(new THREE.IcosahedronGeometry(0.5, 1), accentMat, g, [0, 0.62, 0.34], [1, 0.92, 0.95]);
+  // 招牌：两只大手，各 3 根超长镰刀爪向前伸出（镰刀龙的灵魂）
   for (const side of [-1, 1]) {
+    mesh(new THREE.IcosahedronGeometry(0.16, 0), bodyMat, g, [side * 0.42, 0.82, 0.62]); // 手掌
     for (let i = 0; i < 3; i++) {
-      const claw = mesh(new THREE.ConeGeometry(0.035, 0.42, 5), toothMat, g, [side * (0.32 + i * 0.08), 0.62, 0.68]);
-      claw.rotation.x = Math.PI;
+      const claw = mesh(new THREE.ConeGeometry(0.05, 0.8, 5), toothMat, g, [side * (0.3 + i * 0.13), 0.78, 0.82]);
+      claw.rotation.x = 1.8; // 朝前微下伸出的长爪
     }
   }
   return model;
