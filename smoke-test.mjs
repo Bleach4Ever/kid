@@ -514,7 +514,7 @@ const pediaAfterReload = await page.evaluate(
 // 🔄 重置世界后解锁仍在（pedia 在 profile，不随世界存档清除）
 await page.locator('#start-btn').click();
 await page.waitForTimeout(300);
-await page.locator('#top-bar .tool-btn').nth(5).click({ force: true }); // 🔄 重置
+await page.locator('#top-bar .tool-btn').nth(6).click({ force: true }); // 🔄 重置（贴纸册按钮加入后顶栏右移一位）
 await page.waitForTimeout(300);
 const pediaAfterReset = await page.evaluate(
   () => !!JSON.parse(localStorage.getItem('dino-world:profile')).pedia?.raptor?.seen
@@ -1079,6 +1079,28 @@ const paradeState = await page.evaluate(async () => {
   return { chained, windowSet, parading };
 });
 
+// ---------------- Wave 3：贴纸册（成就）----------------
+// 事件颁发贴纸（单次 / 阈值）+ 持久化 + 红点 + 模态渲染（无文字、灰度→满色）
+const stickerState = await page.evaluate(() => {
+  const w = window.__world;
+  w.profile.set('stickers', {}); // 从干净状态测
+  w.bus.emit('befriend', { species: 'trex' }); // 单次即点亮
+  const earnedBefriend = !!w.profile.get('stickers').earned?.befriend;
+  const badgeOn = document.querySelectorAll('#top-bar .tool-btn')[4].classList.contains('has-badge'); // 🏆 红点
+  w.bus.emit('drum', {}); w.bus.emit('drum', {});
+  const drumBefore = !!w.profile.get('stickers').earned?.drum; // 阈值 3，前两次不亮
+  w.bus.emit('drum', {});
+  const drumAfter = !!w.profile.get('stickers').earned?.drum;  // 第三次点亮
+  const persisted = JSON.parse(localStorage.getItem('dino-world:profile')).stickers?.earned?.befriend === true;
+  w.stickers.open();
+  const visible = !document.getElementById('stickers-modal').classList.contains('hidden');
+  const cards = document.querySelectorAll('#stickers-modal .sticker-card').length;
+  const lit = document.querySelectorAll('#stickers-modal .sticker-emoji:not(.off)').length;
+  w.stickers.close();
+  const closed = document.getElementById('stickers-modal').classList.contains('hidden');
+  return { earnedBefriend, badgeOn, drumBefore, drumAfter, persisted, visible, cards, lit, closed };
+});
+
 // ---------------- 阶段 9：健壮性 + PWA（刻意制造错误的段落必须放在最后） ----------------
 // 此前的完整流程必须零报错；从这里开始的错误是测试自己制造的
 const cleanConsoleErrors = consoleErrors.length;
@@ -1178,6 +1200,7 @@ console.log('play ball toy:', playBallState);
 console.log('drum -> dance:', drumState);
 console.log('dance party event:', danceParty);
 console.log('parade follow-the-leader:', paradeState);
+console.log('sticker book:', stickerState);
 console.log('pedia unlock:', pediaUnlock);
 console.log('pedia modal:', pediaModal);
 console.log('pedia close + place:', beforePlaceCount, '->', afterPlaceCount);
@@ -1254,7 +1277,7 @@ if (entityCount < 17 || dinosaurState.species.length < 14) {
   console.error('\n❌ dinosaurs were not placed (15 species expected)');
   process.exit(1);
 }
-if (!splashHidden || toolCount !== 11 || topCount !== 6) {
+if (!splashHidden || toolCount !== 11 || topCount !== 7) {
   console.error('\n❌ UI not wired correctly');
   process.exit(1);
 }
@@ -1393,6 +1416,12 @@ if (!danceParty.active || danceParty.afterActive) {
 }
 if (paradeState.chained !== 3 || !paradeState.windowSet || !paradeState.parading) {
   console.error('\n❌ parade did not chain followers / enter parading state', paradeState);
+  process.exit(1);
+}
+if (!stickerState.earnedBefriend || !stickerState.badgeOn || stickerState.drumBefore ||
+    !stickerState.drumAfter || !stickerState.persisted || !stickerState.visible ||
+    stickerState.cards !== 17 || stickerState.lit < 2 || !stickerState.closed) {
+  console.error('\n❌ sticker book award/threshold/persist/modal broken', stickerState);
   process.exit(1);
 }
 if (!raptorUnlockedByFeed) {

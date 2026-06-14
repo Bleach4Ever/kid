@@ -1002,6 +1002,37 @@ body {
   box-shadow: 0 2px 0 #e9c84a;
 }
 
+/* 🏆 贴纸册：每张卡片一个大 emoji（无文字）；未拿到 = 灰度剪影 + 低透明 */
+.sticker-grid {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.sticker-card {
+  min-height: 96px;
+  justify-content: center;
+}
+
+.sticker-emoji {
+  font-size: 46px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 3px rgba(60, 40, 80, 0.22));
+  transition: transform 0.2s ease;
+}
+
+.sticker-emoji.off {
+  filter: grayscale(1) opacity(0.32);
+}
+
+.sticker-card:not(.locked) .sticker-emoji {
+  transform: scale(1.05);
+}
+
+.sticker-count {
+  margin-left: 10px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
 /* 解锁吐司：顶部滑入，2.5s 自动消失 */
 #pedia-toasts {
   position: fixed;

@@ -13,6 +13,7 @@ const DEFAULTS = {
   stars: 0,
   unlocks: [],
   pedia: {},
+  stickers: {}, // 贴纸册（成就）进度：{ earned:{id:true}, meta:{id:count} }
   tutorial: { done: false },
   // v2：物种解锁里程碑的持久计数器 + 神秘蛋保底状态
   counters: { raisedHerb: 0, raisedCarn: 0, hatched: 0, pet: 0 },
@@ -35,6 +36,8 @@ function load() {
   // 嵌套对象浅合并会整体覆盖：单独补齐缺失键
   data.counters = { ...DEFAULTS.counters, ...(saved.counters || {}) };
   data.mystery = { ...DEFAULTS.mystery, ...(saved.mystery || {}) };
+  data.stickers = { ...DEFAULTS.stickers, ...(saved.stickers || {}) }; // 新建副本，别复用 DEFAULTS 引用
+
   // v1 → v2：从图鉴印章慷慨回填计数器，老玩家的进度不清零
   if ((saved.v || 1) < 2) {
     for (const id in data.pedia) {

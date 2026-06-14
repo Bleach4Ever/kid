@@ -15,6 +15,7 @@ import { Quality } from './systems/Quality.js';
 import { Toolbar } from './ui/Toolbar.js';
 import { Pedia } from './ui/Pedia.js';
 import { Settings } from './ui/Settings.js';
+import { Stickers } from './ui/Stickers.js';
 import { Tutorial } from './ui/Tutorial.js';
 import { HungerBubble } from './ui/HungerBubble.js';
 import { Quests } from './systems/Quests.js';
@@ -740,6 +741,8 @@ function onAction(id) {
     pedia.toggle();
   } else if (id === 'settings') {
     settings.toggle();
+  } else if (id === 'stickers') {
+    stickers.toggle();
   }
   bus.emit('action', { id });
 }
@@ -756,6 +759,7 @@ function resetWorld() {
 const toolbar = new Toolbar({ tools, audio, onAction, onReset: resetWorld });
 const pedia = new Pedia({ bus, audio, toolbar });
 const settings = new Settings({ audio, quality });
+const stickers = new Stickers({ bus, audio, toolbar });
 const quests = new Quests({ bus, audio });
 const unlocksSys = new Unlocks({ bus, audio });
 const tutorial = new Tutorial({ bus, audio, particles, toolbar });
@@ -934,6 +938,7 @@ window.__world = {
   settings,
   placeEntity,
   pedia,
+  stickers,
   quests,
   tutorial,
   sky,
