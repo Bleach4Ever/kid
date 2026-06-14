@@ -1132,6 +1132,20 @@ const seasonState = await page.evaluate(() => {
   return { winterId, winterTint, autumnId, summerCleared };
 });
 
+// 挖到惊喜：造山（dir>0）小概率破土挖出一颗神秘蛋（强制掷中 + 跳过节流/冷却）
+const digTreasure = await page.evaluate(async () => {
+  const w = window.__world;
+  let lx = 0; // 找一块陆地
+  for (let x = -24; x <= 24; x += 4) { if (w.terrain.getHeightAt(x, 0) > w.seaLevel + 0.6) { lx = x; break; } }
+  const before = w.entities.filter((e) => e.isMysteryEgg).length;
+  await new Promise((r) => setTimeout(r, 1100)); // 让 ctx.time 超过上次 sculpt 节流 ≥1s
+  const orig = Math.random;
+  Math.random = () => 0.01; // 必中且只在这一同步调用内强制
+  w.actions.sculpt({ x: lx, z: 0 }, 1);
+  Math.random = orig;
+  return { spawned: w.entities.filter((e) => e.isMysteryEgg).length > before };
+});
+
 // ---------------- 阶段 9：健壮性 + PWA（刻意制造错误的段落必须放在最后） ----------------
 // 此前的完整流程必须零报错；从这里开始的错误是测试自己制造的
 const cleanConsoleErrors = consoleErrors.length;
@@ -1234,6 +1248,7 @@ console.log('parade follow-the-leader:', paradeState);
 console.log('sticker book:', stickerState);
 console.log('new biomes (snow/beach):', biomeState);
 console.log('seasons cycle:', seasonState);
+console.log('dig treasure:', digTreasure);
 console.log('pedia unlock:', pediaUnlock);
 console.log('pedia modal:', pediaModal);
 console.log('pedia close + place:', beforePlaceCount, '->', afterPlaceCount);
@@ -1465,6 +1480,10 @@ if (biomeState.snowPreset !== 'snow' || biomeState.snowEntities < 1 || !biomeSta
 if (seasonState.winterId !== 'winter' || !seasonState.winterTint ||
     seasonState.autumnId !== 'autumn' || !seasonState.summerCleared) {
   console.error('\n❌ seasons did not tint/cycle correctly', seasonState);
+  process.exit(1);
+}
+if (!digTreasure.spawned) {
+  console.error('\n❌ digging (raise) did not unearth a buried mystery egg', digTreasure);
   process.exit(1);
 }
 if (!raptorUnlockedByFeed) {

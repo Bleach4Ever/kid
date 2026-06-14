@@ -618,6 +618,23 @@ function anointParade(leader) {
 }
 
 let lastSculptEmit = -Infinity;
+let lastDigTreasure = -Infinity;
+// 挖到惊喜：造山（往上挖）时小概率破土挖出一颗神秘蛋，给地形工具一个寻宝动机。
+// 在 ~1 次/秒的节流点评估 + 冷却，保持稀有；只在陆地、避开水里。
+function maybeDigTreasure(point, dir) {
+  if (dir <= 0 || ctx.time - lastDigTreasure < 20) return;
+  if (Math.random() > 0.18) return; // 叠加 20s 冷却 → 实际约每 25s 挖出一颗
+  const gy = terrain.getHeightAt(point.x, point.z);
+  if (gy < SEA_LEVEL + 0.2) return;
+  lastDigTreasure = ctx.time;
+  const egg = createMysteryEgg(openMysteryEgg);
+  addEntity(egg, groundPosition(point.x, point.z));
+  audio.playSparkle();
+  // 破土而出：一圈泥土碎屑 + 金光
+  particles.burst({ x: point.x, y: gy + 0.3, z: point.z }, {
+    count: 16, colors: ['#caa46a', '#a98850', '#ffe08a', '#fff2c0'], speed: 2.2, gravity: 5, life: 0.7, size: 0.18,
+  });
+}
 const actions = {
   sculpt: (point, dir) => {
     terrain.sculpt(point, dir);
@@ -625,6 +642,7 @@ const actions = {
     if (ctx.time - lastSculptEmit >= 1) { // 持续雕刻每帧触发，事件节流到 ~1 次/秒
       lastSculptEmit = ctx.time;
       bus.emit('sculpt', { dir });
+      maybeDigTreasure(point, dir);
     }
   },
   place: placeEntity,
@@ -975,6 +993,7 @@ window.__world = {
   seaLevel: SEA_LEVEL,
   anointParade, // 调试/测试句柄：任命游行领队
   applyWorldPreset, // 调试/测试句柄：切换地图预设（生物群系）
+  actions, // 调试/测试句柄：工具动作分发（sculpt/place/pet…）
   ctx, // 调试/测试句柄：直接读写 auroraUntil/treatUntil/bubbleUntil/danceUntil/paradeUntil 等运行时标志
   lastPet: 0, // 调试计数：冒烟测试验证“点恐龙=抚摸”
 };
