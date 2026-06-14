@@ -35,6 +35,10 @@ export const SPECIES_MILESTONES = [
   { species: 'pteranodon', counter: 'placed', need: 20, hint: '🦕' },
   { species: 'amargasaurus', counter: 'raisedHerb', need: 20, hint: '🌿' },
   { species: 'plesiosaurus', counter: 'hatched', need: 16, hint: '🐣' },
+  // 第四批：更多会飞的（翼龙家族）
+  { species: 'dimorphodon', counter: 'placed', need: 24, hint: '🦕' },
+  { species: 'rhamphorhynchus', counter: 'hatched', need: 20, hint: '🐣' },
+  { species: 'quetzalcoatlus', counter: 'pet', need: 24, hint: '💗' }, // 风神翼龙：后期收集大奖
 ];
 
 const HINTS = Object.fromEntries(SPECIES_MILESTONES.map((m) => [m.species, m.hint]));

@@ -130,6 +130,18 @@ const SPECIES = {
     diet: 'none', baseSize: 1.0, speed: 0.6,
     body: '#c98a5a', accent: '#ffe0b0', flying: true, rarity: 'uncommon',
   },
+  quetzalcoatlus: { // 风神翼龙：史上最大的翼龙
+    diet: 'none', baseSize: 1.45, speed: 0.55,
+    body: '#8a9468', accent: '#e8e2c4', flying: true, rarity: 'rare',
+  },
+  dimorphodon: { // 双型齿翼龙：小个子大脑袋
+    diet: 'none', baseSize: 0.7, speed: 0.85,
+    body: '#6a9bd1', accent: '#ffd27a', flying: true, rarity: 'uncommon',
+  },
+  rhamphorhynchus: { // 喙嘴龙：长尾末端带菱形尾舵
+    diet: 'none', baseSize: 0.75, speed: 0.9,
+    body: '#b5694a', accent: '#ffe0b0', flying: true, rarity: 'uncommon',
+  },
   plesiosaurus: {
     diet: 'none', baseSize: 1.1, speed: 0.85,
     body: '#5aa9a0', accent: '#bfeee8', swimming: true, rarity: 'uncommon',
@@ -380,6 +392,61 @@ function buildPteranodon(bodyMat, accentMat) {
   wings.forEach((w) => g.add(w));
   addTail(g, bodyMat, [0, 0, -0.6], 0.45, 0.09);
   const caught = mesh(new THREE.IcosahedronGeometry(0.12, 1), catchFishMat, g, [0, -0.12, 1.2], [0.7, 0.7, 1.5]);
+  caught.visible = false;
+  return { group: g, wings, catch: caught, stepParts: [] };
+}
+
+// 风神翼龙：史上最大的翼龙——超大翼展 + 长脖 + 长喙 + 长尖冠
+function buildQuetzalcoatlus(bodyMat, accentMat) {
+  const g = new THREE.Group();
+  mesh(new THREE.IcosahedronGeometry(0.32, 1), bodyMat, g, [0, 0, -0.1], [0.68, 0.58, 1.55]);
+  const neck = mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.72, 6), bodyMat, g, [0, 0.1, 0.4]); // 招牌长脖
+  neck.rotation.x = 1.2;
+  const head = mesh(new THREE.IcosahedronGeometry(0.17, 1), bodyMat, g, [0, 0.28, 0.78], [0.7, 0.72, 1.35]);
+  const beak = mesh(new THREE.ConeGeometry(0.07, 1.15, 6), accentMat, g, [0, 0.26, 1.38]);
+  beak.rotation.x = Math.PI / 2;
+  const crest = mesh(new THREE.ConeGeometry(0.1, 0.72, 4), accentMat, g, [0, 0.46, 0.68]); // 长尖冠
+  crest.rotation.x = 2.05;
+  crest.scale.set(1, 1, 0.4);
+  addEyes(head, 0.07, 0.18, 0.13, 0.04);
+  const wings = [buildWing(-1, 2.7, bodyMat, accentMat), buildWing(1, 2.7, bodyMat, accentMat)]; // 超大翼展
+  wings.forEach((w) => g.add(w));
+  addTail(g, bodyMat, [0, 0, -0.6], 0.4, 0.09);
+  const caught = mesh(new THREE.IcosahedronGeometry(0.12, 1), catchFishMat, g, [0, -0.12, 1.42], [0.7, 0.7, 1.5]);
+  caught.visible = false;
+  return { group: g, wings, catch: caught, stepParts: [] };
+}
+
+// 双型齿翼龙：小个子、招牌大脑袋（又高又深，像海鹦）+ 长尾
+function buildDimorphodon(bodyMat, accentMat) {
+  const g = new THREE.Group();
+  mesh(new THREE.IcosahedronGeometry(0.3, 1), bodyMat, g, [0, 0, 0], [0.8, 0.62, 1.3]);
+  const head = mesh(new THREE.IcosahedronGeometry(0.3, 1), bodyMat, g, [0, 0.18, 0.5], [0.82, 1.2, 0.95]); // 招牌大头
+  const beak = mesh(new THREE.ConeGeometry(0.15, 0.36, 6), accentMat, g, [0, 0.1, 0.78]);
+  beak.rotation.x = Math.PI / 2;
+  addEyes(head, 0.12, 0.28, 0.22, 0.05);
+  const wings = [buildWing(-1, 1.5, bodyMat, accentMat), buildWing(1, 1.5, bodyMat, accentMat)];
+  wings.forEach((w) => g.add(w));
+  addTail(g, bodyMat, [0, 0, -0.66], 1.0, 0.09); // 长尾
+  const caught = mesh(new THREE.IcosahedronGeometry(0.12, 1), catchFishMat, g, [0, -0.12, 0.9], [0.7, 0.7, 1.5]);
+  caught.visible = false;
+  return { group: g, wings, catch: caught, stepParts: [] };
+}
+
+// 喙嘴龙：尖针状嘴 + 招牌长尾，尾末端一片菱形尾舵
+function buildRhamphorhynchus(bodyMat, accentMat) {
+  const g = new THREE.Group();
+  mesh(new THREE.IcosahedronGeometry(0.27, 1), bodyMat, g, [0, 0, 0], [0.75, 0.6, 1.3]);
+  const head = mesh(new THREE.IcosahedronGeometry(0.17, 1), bodyMat, g, [0, 0.06, 0.48], [0.8, 0.72, 1.2]);
+  const beak = mesh(new THREE.ConeGeometry(0.08, 0.52, 6), accentMat, g, [0, 0.1, 0.82]); // 尖针嘴，微上翘
+  beak.rotation.x = Math.PI / 2 - 0.18;
+  addEyes(head, 0.09, 0.2, 0.14, 0.045);
+  const wings = [buildWing(-1, 1.55, bodyMat, accentMat), buildWing(1, 1.55, bodyMat, accentMat)];
+  wings.forEach((w) => g.add(w));
+  addTail(g, bodyMat, [0, 0, -0.62], 1.35, 0.06); // 招牌长尾
+  const vane = mesh(new THREE.IcosahedronGeometry(0.17, 0), accentMat, g, [0, 0, -1.98], [1, 1.7, 0.08]); // 末端菱形尾舵
+  vane.rotation.x = 0.1;
+  const caught = mesh(new THREE.IcosahedronGeometry(0.12, 1), catchFishMat, g, [0, -0.12, 0.95], [0.7, 0.7, 1.5]);
   caught.visible = false;
   return { group: g, wings, catch: caught, stepParts: [] };
 }
@@ -772,6 +839,9 @@ function buildModel(species, config, variant) {
   if (species === 'baryonyx') return buildPredator(bodyMat, accentMat, false, { fangs: true, longSnout: true, bigClaw: true });
   if (species === 'protoceratops') return buildProtoceratops(bodyMat, accentMat);
   if (species === 'pteranodon') return buildPteranodon(bodyMat, accentMat);
+  if (species === 'quetzalcoatlus') return buildQuetzalcoatlus(bodyMat, accentMat);
+  if (species === 'dimorphodon') return buildDimorphodon(bodyMat, accentMat);
+  if (species === 'rhamphorhynchus') return buildRhamphorhynchus(bodyMat, accentMat);
   if (species === 'plesiosaurus') return buildPlesiosaurus(bodyMat, accentMat);
   if (species === 'amargasaurus') return buildAmargasaurus(bodyMat, accentMat);
   if (species === 'pachyrhinosaurus') return buildPachyrhinosaurus(bodyMat, accentMat);

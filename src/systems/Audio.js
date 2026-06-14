@@ -73,6 +73,15 @@ const CRIES = {
     a._tone(430, 0.14, { type: 'square', peak: 0.06, when: 0.16, slideTo: 520 });
   },
   pteranodon: (a) => a._tone(950, 0.45, { type: 'sawtooth', peak: 0.045, slideTo: 1400, echo: true }), // 比翼龙更低沉的尖唳
+  quetzalcoatlus: (a) => { // 风神翼龙：又低又长的巨大鸣叫
+    a._tone(380, 0.6, { type: 'sawtooth', peak: 0.08, slideTo: 600, echo: true });
+    a._tone(280, 0.5, { type: 'sine', peak: 0.06, when: 0.12, slideTo: 200, echo: true });
+  },
+  dimorphodon: (a) => { // 双型齿翼龙：短促的呱呱叫
+    a._tone(640, 0.13, { type: 'square', peak: 0.07, slideTo: 460 });
+    a._tone(680, 0.12, { type: 'square', peak: 0.06, when: 0.15, slideTo: 500 });
+  },
+  rhamphorhynchus: (a) => a._tone(1250, 0.32, { type: 'sawtooth', peak: 0.04, slideTo: 1750, echo: true }), // 高亢尖鸣
   plesiosaurus: (a) => a._tone(260, 0.5, { type: 'sine', peak: 0.12, slideTo: 150, echo: true }), // 低沉绵长的水声
   amargasaurus: (a) => a._tone(180, 0.48, { type: 'sine', peak: 0.13, slideTo: 130 }),
   pachyrhinosaurus: (a) => a._tone(230, 0.34, { type: 'square', peak: 0.08, slideTo: 160 }),

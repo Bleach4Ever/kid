@@ -1401,8 +1401,8 @@ if (!splashHidden || toolCount !== 12 || topCount !== 8) {
   console.error('\n❌ UI not wired correctly');
   process.exit(1);
 }
-if (!dinoBarState.open || dinoBarState.total !== 27 || dinoBarState.locked !== 24 ||
-    dinoBarState.hidden !== 2 || dinoBarState.hints !== 22 || dinoBarState.unlockedIds.length !== 3) {
+if (!dinoBarState.open || dinoBarState.total !== 30 || dinoBarState.locked !== 27 ||
+    dinoBarState.hidden !== 2 || dinoBarState.hints !== 25 || dinoBarState.unlockedIds.length !== 3) {
   console.error('\n❌ dino drawer initial lock state wrong', dinoBarState);
   process.exit(1);
 }
@@ -1584,12 +1584,12 @@ if (!pediaUnlock.raptorSeen || !pediaUnlock.toastShown || !pediaUnlock.badgeOn) 
   console.error('\n❌ pedia unlock (seen/toast/badge) failed');
   process.exit(1);
 }
-if (!pediaModal.visible || pediaModal.cards !== 27 || pediaModal.locked !== 26 || !pediaModal.badgeCleared) {
+if (!pediaModal.visible || pediaModal.cards !== 30 || pediaModal.locked !== 29 || !pediaModal.badgeCleared) {
   console.error('\n❌ pedia modal cards/silhouettes/badge state wrong');
   process.exit(1);
 }
-if (pediaModal.rare !== 3 || pediaModal.uncommon !== 21 || pediaModal.meterChips !== 3 ||
-    !pediaModal.progressBar || pediaModal.hints !== 23 || pediaModal.mysteryCards !== 2 ||
+if (pediaModal.rare !== 4 || pediaModal.uncommon !== 23 || pediaModal.meterChips !== 3 ||
+    !pediaModal.progressBar || pediaModal.hints !== 26 || pediaModal.mysteryCards !== 2 ||
     pediaModal.swatchDots !== 4) {
   console.error('\n❌ pedia collection UI (rarity/meter/hints/swatches) wrong', pediaModal);
   process.exit(1);
