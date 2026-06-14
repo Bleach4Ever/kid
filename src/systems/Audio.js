@@ -544,6 +544,12 @@ export class Audio {
     this._tone(420, 0.16, { type: 'sine', peak: 0.14, slideTo: 780 });
   }
 
+  // 📸 相机快门：短促咔嚓 + 一点回弹高音
+  playShutter() {
+    this._tone(1400, 0.03, { type: 'square', peak: 0.12, slideTo: 700 });
+    this._tone(800, 0.05, { type: 'square', peak: 0.08, when: 0.05, slideTo: 1200 });
+  }
+
   // 🌠 每颗流星：柔和下行哨音 + 偶尔的高音闪烁
   playMeteorWhistle() {
     this._tone(1400, 0.8, { type: 'sine', peak: 0.05, slideTo: 500, echo: true });

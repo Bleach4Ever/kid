@@ -514,7 +514,7 @@ const pediaAfterReload = await page.evaluate(
 // 🔄 重置世界后解锁仍在（pedia 在 profile，不随世界存档清除）
 await page.locator('#start-btn').click();
 await page.waitForTimeout(300);
-await page.locator('#top-bar .tool-btn').nth(6).click({ force: true }); // 🔄 重置（贴纸册按钮加入后顶栏右移一位）
+await page.locator('#top-bar .tool-btn').nth(7).click({ force: true }); // 🔄 重置（贴纸册 + 相机按钮加入后顶栏右移两位）
 await page.waitForTimeout(300);
 const pediaAfterReset = await page.evaluate(
   () => !!JSON.parse(localStorage.getItem('dino-world:profile')).pedia?.raptor?.seen
@@ -1132,6 +1132,21 @@ const seasonState = await page.evaluate(() => {
   return { winterId, winterTint, autumnId, summerCleared };
 });
 
+// 拍照相册：拍一张 → 相册多一张拍立得（dataURL）；模态可开关
+const photoState = await page.evaluate(() => {
+  const w = window.__world;
+  w.photos.shots = []; // 从空相册测
+  w.photos.open();
+  const visible = !document.getElementById('photos-modal').classList.contains('hidden');
+  const ok = w.photos.take();
+  const count = w.photos.shots.length;
+  const isImg = (w.photos.shots[0] || '').startsWith('data:image');
+  const cards = document.querySelectorAll('#photos-modal .photo-card img').length; // 拍后立即刷新
+  w.photos.close();
+  const closed = document.getElementById('photos-modal').classList.contains('hidden');
+  return { visible, ok, count, isImg, cards, closed };
+});
+
 // 打扮：点恐龙循环换配饰（accIdx 0→1→…→0），存档往返保留，触发 dressup 事件
 const dressState = await page.evaluate(() => {
   const w = window.__world;
@@ -1284,6 +1299,7 @@ console.log('parade follow-the-leader:', paradeState);
 console.log('sticker book:', stickerState);
 console.log('new biomes (snow/beach):', biomeState);
 console.log('seasons cycle:', seasonState);
+console.log('photo album:', photoState);
 console.log('dress up:', dressState);
 console.log('mood/joy:', moodState);
 console.log('dig treasure:', digTreasure);
@@ -1363,7 +1379,7 @@ if (entityCount < 17 || dinosaurState.species.length < 14) {
   console.error('\n❌ dinosaurs were not placed (15 species expected)');
   process.exit(1);
 }
-if (!splashHidden || toolCount !== 12 || topCount !== 7) {
+if (!splashHidden || toolCount !== 12 || topCount !== 8) {
   console.error('\n❌ UI not wired correctly');
   process.exit(1);
 }
@@ -1531,6 +1547,11 @@ if (!moodState.rose || !moodState.capped || !moodState.neverSad) {
 if (!dressState.changed || !dressState.hasMesh || dressState.savedAcc !== 1 ||
     !dressState.restored || dressState.dressed !== 1 || !dressState.stickerGot) {
   console.error('\n❌ dress-up cycle / save round-trip / sticker broken', dressState);
+  process.exit(1);
+}
+if (!photoState.visible || !photoState.ok || photoState.count !== 1 || !photoState.isImg ||
+    photoState.cards !== 1 || !photoState.closed) {
+  console.error('\n❌ photo album take/store/render/close broken', photoState);
   process.exit(1);
 }
 if (!raptorUnlockedByFeed) {

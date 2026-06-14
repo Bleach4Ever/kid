@@ -1033,6 +1033,52 @@ body {
   font-weight: 700;
 }
 
+/* 📸 拍照相册：大拍照按钮 + 拍立得网格 */
+.photo-shoot {
+  display: block;
+  margin: 4px auto 14px;
+  font-size: 30px;
+  width: 76px;
+  height: 76px;
+  border: none;
+  border-radius: 50%;
+  background: var(--btn, #fff);
+  box-shadow: 0 5px 0 #e3d4ef;
+  cursor: pointer;
+}
+.photo-shoot:active { transform: translateY(3px); box-shadow: 0 2px 0 #e3d4ef; }
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.photo-card {
+  background: #fff;
+  padding: 6px 6px 16px; /* 拍立得下边留白 */
+  border-radius: 8px;
+  box-shadow: 0 4px 0 #e3d4ef;
+  transform: rotate(var(--r, -2deg));
+}
+.photo-card:nth-child(even) { --r: 2.5deg; }
+.photo-card img { width: 100%; border-radius: 4px; display: block; }
+.photo-empty { font-size: 48px; opacity: 0.4; text-align: center; padding: 24px; grid-column: 1 / -1; }
+
+/* 拍照白闪：全屏一瞬白光，pointer-events:none */
+#photo-flash {
+  position: fixed;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 60;
+}
+#photo-flash.go { animation: photo-flash 0.35s ease-out; }
+@keyframes photo-flash {
+  0% { opacity: 0; }
+  12% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+
 /* 解锁吐司：顶部滑入，2.5s 自动消失 */
 #pedia-toasts {
   position: fixed;

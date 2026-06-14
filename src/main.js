@@ -16,6 +16,7 @@ import { Toolbar } from './ui/Toolbar.js';
 import { Pedia } from './ui/Pedia.js';
 import { Settings } from './ui/Settings.js';
 import { Stickers } from './ui/Stickers.js';
+import { Photos } from './ui/Photos.js';
 import { Tutorial } from './ui/Tutorial.js';
 import { HungerBubble } from './ui/HungerBubble.js';
 import { Quests } from './systems/Quests.js';
@@ -781,6 +782,8 @@ function onAction(id) {
     settings.toggle();
   } else if (id === 'stickers') {
     stickers.toggle();
+  } else if (id === 'camera') {
+    photos.toggle();
   }
   bus.emit('action', { id });
 }
@@ -798,6 +801,18 @@ const toolbar = new Toolbar({ tools, audio, onAction, onReset: resetWorld });
 const pedia = new Pedia({ bus, audio, toolbar });
 const settings = new Settings({ audio, quality });
 const stickers = new Stickers({ bus, audio, toolbar });
+// 拍照：render 一帧确保缓冲新鲜 → 缩到 360px 宽 → 小 JPEG（只含 3D 画面，自动不含 UI）
+const snapshot = () => {
+  stage.render();
+  const src = stage.renderer.domElement;
+  const w = 360;
+  const h = Math.max(1, Math.round((w * src.height) / src.width));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(src, 0, 0, w, h);
+  return c.toDataURL('image/jpeg', 0.6);
+};
+const photos = new Photos({ audio, snapshot });
 const quests = new Quests({ bus, audio });
 const unlocksSys = new Unlocks({ bus, audio });
 const tutorial = new Tutorial({ bus, audio, particles, toolbar });
@@ -978,6 +993,7 @@ window.__world = {
   placeEntity,
   pedia,
   stickers,
+  photos,
   quests,
   tutorial,
   sky,

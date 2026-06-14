@@ -41,6 +41,7 @@ export const ACTIONS = [
   { id: 'pedia', icon: '📖', label: 'action.pedia' },
   { id: 'settings', icon: '⚙️', label: 'action.settings' },
   { id: 'stickers', icon: '🏆', label: 'action.stickers' }, // 末尾追加，保持 pedia/settings 的 nth() 索引
+  { id: 'camera', icon: '📸', label: 'action.camera' },
 ];
 
 // ✨ 魔法面板（第二行）：unlock 对应 profile.unlocks 里的 id，未解锁直接隐藏；
