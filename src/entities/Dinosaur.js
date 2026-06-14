@@ -336,23 +336,35 @@ function buildProtoceratops(bodyMat, accentMat) {
 }
 
 // 无齿翼龙：更大翼展 + 招牌后掠大头冠 + 长喙。复用翼龙飞行 AI（须返回 wings/catch）
+// 翼膜单翼：以肩为枢轴的 group（前缘骨 + 后掠薄翼膜 + 翼指爪），飞行 AI 直接转 group.rotation.x 扇翅
+function buildWing(side, span, bodyMat, accentMat) {
+  const wing = new THREE.Group();
+  wing.position.set(side * 0.18, 0.04, 0);
+  const bone = mesh(new THREE.CylinderGeometry(0.05, 0.022, span, 5), bodyMat, wing, [side * span * 0.5, 0, 0.16]);
+  bone.rotation.z = side * Math.PI / 2;
+  bone.rotation.y = side * -0.16; // 前缘略前指
+  const mem = mesh(new THREE.ConeGeometry(span * 0.55, span * 1.04, 3), accentMat, wing, [side * span * 0.46, 0, -0.22]);
+  mem.rotation.z = side * Math.PI / 2;
+  mem.rotation.y = side * 0.5; // 后掠
+  mem.scale.set(1, 1, 0.08); // 压扁成薄膜
+  const claw = mesh(new THREE.ConeGeometry(0.05, 0.2, 5), accentMat, wing, [side * (span - 0.05), 0.04, 0.2]);
+  claw.rotation.z = side * -0.6;
+  return wing;
+}
+
 function buildPteranodon(bodyMat, accentMat) {
   const g = new THREE.Group();
-  mesh(new THREE.IcosahedronGeometry(0.36, 1), bodyMat, g, [0, 0, 0], [0.85, 0.6, 1.25]);
-  const head = mesh(new THREE.IcosahedronGeometry(0.22, 1), bodyMat, g, [0, 0.1, 0.55], [0.8, 0.7, 1.1]);
-  const beak = mesh(new THREE.ConeGeometry(0.09, 0.82, 6), accentMat, g, [0, 0.04, 1.12]);
+  mesh(new THREE.IcosahedronGeometry(0.3, 1), bodyMat, g, [0, 0, -0.05], [0.68, 0.58, 1.55]); // 流线小身体
+  const head = mesh(new THREE.IcosahedronGeometry(0.19, 1), bodyMat, g, [0, 0.07, 0.5], [0.72, 0.7, 1.2]);
+  const beak = mesh(new THREE.ConeGeometry(0.075, 1.0, 6), accentMat, g, [0, 0.02, 1.12]); // 招牌长喙
   beak.rotation.x = Math.PI / 2;
-  const crest = mesh(new THREE.ConeGeometry(0.13, 0.72, 4), accentMat, g, [0, 0.32, 0.2]); // 后掠大冠
-  crest.rotation.x = 1.95;
-  addEyes(head, 0.09, 0.18, 0.13, 0.045);
-  const wings = [];
-  for (const side of [-1, 1]) {
-    const wing = mesh(new THREE.ConeGeometry(1.15, 2.1, 3), accentMat, g, [side * 0.9, 0, -0.05]);
-    wing.rotation.z = side * Math.PI / 2;
-    wing.rotation.y = side * 0.22;
-    wings.push(wing);
-  }
-  addTail(g, bodyMat, [0, 0, -0.68], 0.5, 0.1);
+  const crest = mesh(new THREE.ConeGeometry(0.12, 1.0, 4), accentMat, g, [0, 0.2, 0.16]); // 招牌后掠长冠
+  crest.rotation.x = 2.2;
+  crest.scale.set(1, 1, 0.45); // 压成扁片冠
+  addEyes(head, 0.08, 0.18, 0.13, 0.045);
+  const wings = [buildWing(-1, 2.1, bodyMat, accentMat), buildWing(1, 2.1, bodyMat, accentMat)];
+  wings.forEach((w) => g.add(w));
+  addTail(g, bodyMat, [0, 0, -0.6], 0.45, 0.09);
   const caught = mesh(new THREE.IcosahedronGeometry(0.12, 1), catchFishMat, g, [0, -0.12, 1.2], [0.7, 0.7, 1.5]);
   caught.visible = false;
   return { group: g, wings, catch: caught, stepParts: [] };
@@ -529,21 +541,17 @@ function buildPredator(bodyMat, accentMat, small, opts = {}) {
 
 function buildPterosaur(bodyMat, accentMat) {
   const g = new THREE.Group();
-  mesh(new THREE.IcosahedronGeometry(0.38, 1), bodyMat, g, [0, 0, 0], [0.9, 0.65, 1.3]);
-  const head = mesh(new THREE.IcosahedronGeometry(0.25, 1), bodyMat, g, [0, 0.08, 0.58], [0.85, 0.7, 1.1]);
-  const beak = mesh(new THREE.ConeGeometry(0.1, 0.62, 6), accentMat, g, [0, 0.02, 0.98]);
+  mesh(new THREE.IcosahedronGeometry(0.34, 1), bodyMat, g, [0, 0, 0], [0.78, 0.62, 1.4]); // 流线小身体
+  const head = mesh(new THREE.IcosahedronGeometry(0.22, 1), bodyMat, g, [0, 0.08, 0.55], [0.78, 0.72, 1.15]);
+  const beak = mesh(new THREE.ConeGeometry(0.085, 0.78, 6), accentMat, g, [0, 0.02, 1.0]); // 尖喙
   beak.rotation.x = Math.PI / 2;
-  const crest = mesh(new THREE.ConeGeometry(0.16, 0.48, 5), accentMat, g, [0, 0.25, 0.42]);
-  crest.rotation.x = -0.55;
+  const crest = mesh(new THREE.ConeGeometry(0.13, 0.5, 5), accentMat, g, [0, 0.24, 0.36]); // 小头冠，朝后上翘
+  crest.rotation.x = -0.5;
+  crest.scale.set(1, 1, 0.5);
   addEyes(head, 0.1, 0.2, 0.14, 0.045);
-  const wings = [];
-  for (const side of [-1, 1]) {
-    const wing = mesh(new THREE.ConeGeometry(0.95, 1.7, 3), accentMat, g, [side * 0.75, 0, -0.08]);
-    wing.rotation.z = side * Math.PI / 2;
-    wing.rotation.y = side * 0.25;
-    wings.push(wing);
-  }
-  addTail(g, bodyMat, [0, 0, -0.76], 0.75, 0.12);
+  const wings = [buildWing(-1, 1.75, bodyMat, accentMat), buildWing(1, 1.75, bodyMat, accentMat)];
+  wings.forEach((w) => g.add(w));
+  addTail(g, bodyMat, [0, 0, -0.7], 0.7, 0.11);
   // 嘴里叼的小鱼：俯冲叼起后、上升途中才显示
   const caught = mesh(new THREE.IcosahedronGeometry(0.12, 1), catchFishMat, g, [0, -0.12, 1.12], [0.7, 0.7, 1.5]);
   caught.visible = false;
