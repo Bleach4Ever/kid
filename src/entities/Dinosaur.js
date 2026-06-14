@@ -336,25 +336,39 @@ function buildProtoceratops(bodyMat, accentMat) {
 }
 
 // 无齿翼龙：更大翼展 + 招牌后掠大头冠 + 长喙。复用翼龙飞行 AI（须返回 wings/catch）
-// 翼膜单翼：以肩为枢轴的 group（前缘骨 + 后掠薄翼膜 + 翼指爪），飞行 AI 直接转 group.rotation.x 扇翅
+// 翼膜单翼：以肩为枢轴的 group（前缘骨 + 后掠弧形薄翼膜 + 腕爪），飞行 AI 直接转 group.rotation.x 扇翅。
+// 翼膜用自定义 Shape（前缘直、翼端尖、后缘弧线弯回身体）摊平成真正的薄翼面，比锥形三角更像真翼龙。
 function buildWing(side, span, bodyMat, accentMat) {
   const wing = new THREE.Group();
-  wing.position.set(side * 0.18, 0.04, 0);
-  const bone = mesh(new THREE.CylinderGeometry(0.05, 0.022, span, 5), bodyMat, wing, [side * span * 0.5, 0, 0.16]);
+  wing.position.set(side * 0.16, 0.05, 0.04);
+  // 前缘骨：肩 → 翼端，逐渐收细
+  const bone = mesh(new THREE.CylinderGeometry(0.055, 0.016, span, 6), bodyMat, wing, [side * span * 0.5, 0.01, 0.18]);
   bone.rotation.z = side * Math.PI / 2;
-  bone.rotation.y = side * -0.16; // 前缘略前指
-  const mem = mesh(new THREE.ConeGeometry(span * 0.55, span * 1.04, 3), accentMat, wing, [side * span * 0.46, 0, -0.22]);
-  mem.rotation.z = side * Math.PI / 2;
-  mem.rotation.y = side * 0.5; // 后掠
-  mem.scale.set(1, 1, 0.08); // 压扁成薄膜
-  const claw = mesh(new THREE.ConeGeometry(0.05, 0.2, 5), accentMat, wing, [side * (span - 0.05), 0.04, 0.2]);
-  claw.rotation.z = side * -0.6;
+  bone.rotation.y = side * -0.14;
+  // 腕部小钩爪
+  const claw = mesh(new THREE.ConeGeometry(0.04, 0.18, 5), accentMat, wing, [side * (span - 0.02), 0.05, 0.26]);
+  claw.rotation.z = side * -0.7;
+  // 翼膜：自定义后掠弧形薄片，双面可见
+  const s = new THREE.Shape();
+  s.moveTo(0.08, 0.3);
+  s.lineTo(span * 0.62, 0.22);
+  s.quadraticCurveTo(span, 0.18, span, 0.04); // 前缘到翼端稍带弧
+  s.quadraticCurveTo(span * 0.45, -0.52, 0.04, -0.52); // 后缘大弧弯回身体侧
+  s.closePath();
+  const memMat = accentMat.clone();
+  memMat.side = THREE.DoubleSide; // 薄翼从上下两面都看得见
+  const mem = new THREE.Mesh(new THREE.ShapeGeometry(s), memMat);
+  mem.rotation.x = Math.PI / 2; // 摊平：shape 的 +y(前缘) → +z(朝前)
+  mem.scale.x = side; // 镜像到对应侧
+  wing.add(mem);
   return wing;
 }
 
 function buildPteranodon(bodyMat, accentMat) {
   const g = new THREE.Group();
   mesh(new THREE.IcosahedronGeometry(0.3, 1), bodyMat, g, [0, 0, -0.05], [0.68, 0.58, 1.55]); // 流线小身体
+  const neck = mesh(new THREE.CylinderGeometry(0.1, 0.15, 0.34, 6), bodyMat, g, [0, 0.05, 0.26]); // 短颈接头
+  neck.rotation.x = 1.42;
   const head = mesh(new THREE.IcosahedronGeometry(0.19, 1), bodyMat, g, [0, 0.07, 0.5], [0.72, 0.7, 1.2]);
   const beak = mesh(new THREE.ConeGeometry(0.075, 1.0, 6), accentMat, g, [0, 0.02, 1.12]); // 招牌长喙
   beak.rotation.x = Math.PI / 2;
@@ -542,6 +556,8 @@ function buildPredator(bodyMat, accentMat, small, opts = {}) {
 function buildPterosaur(bodyMat, accentMat) {
   const g = new THREE.Group();
   mesh(new THREE.IcosahedronGeometry(0.34, 1), bodyMat, g, [0, 0, 0], [0.78, 0.62, 1.4]); // 流线小身体
+  const neck = mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.34, 6), bodyMat, g, [0, 0.06, 0.32]); // 短颈接头
+  neck.rotation.x = 1.42;
   const head = mesh(new THREE.IcosahedronGeometry(0.22, 1), bodyMat, g, [0, 0.08, 0.55], [0.78, 0.72, 1.15]);
   const beak = mesh(new THREE.ConeGeometry(0.085, 0.78, 6), accentMat, g, [0, 0.02, 1.0]); // 尖喙
   beak.rotation.x = Math.PI / 2;
