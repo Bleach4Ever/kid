@@ -11,6 +11,7 @@ const MOODS = {
   day: { step: 0.5, maxIdx: PENTA.length - 1, mult: 1, type: 'triangle', peak: 0.1, prob: 0.78, pad: 0.5 },
   sunset: { step: 0.65, maxIdx: 4, mult: 1, type: 'triangle', peak: 0.07, prob: 0.68, pad: 0.5 },
   night: { step: 0.9, maxIdx: 4, mult: 0.5, type: 'sine', peak: 0.06, prob: 0.5, pad: 0.25 },
+  party: { step: 0.22, maxIdx: PENTA.length - 1, mult: 1, type: 'square', peak: 0.08, prob: 0.95, pad: 1 }, // 🎉 跳舞派对：欢快快板
 };
 
 // 各物种叫声配方
@@ -512,6 +513,35 @@ export class Audio {
   stopMusicBox() {
     clearInterval(this._musicBox);
     this._musicBox = null;
+  }
+
+  // 🎉 跳舞派对：把 BGM 切成欢快快板 + 稳定四拍底鼓；结束时还原之前的情绪
+  startParty() {
+    if (!this.ctx) return;
+    this._prevMood = this.mood;
+    this.mood = MOODS.party;
+    clearInterval(this._kick);
+    this._kick = setInterval(() => {
+      if (this.ctx.state !== 'running') return;
+      this._tone(60, 0.12, { type: 'sine', peak: 0.18, slideTo: 40 }); // 底鼓
+    }, 300);
+  }
+
+  stopParty() {
+    clearInterval(this._kick);
+    this._kick = null;
+    if (this._prevMood) { this.mood = this._prevMood; this._prevMood = null; }
+  }
+
+  // 🥁 小鼓：一记清脆鼓点（敲鼓玩具 / 派对节拍）
+  playDrum() {
+    this._tone(180, 0.14, { type: 'triangle', peak: 0.16, slideTo: 90 });
+    this._tone(520, 0.08, { type: 'sine', peak: 0.08, when: 0.04, slideTo: 760 });
+  }
+
+  // ⚽ 皮球被顶：弹跳「boing」
+  playBoing() {
+    this._tone(420, 0.16, { type: 'sine', peak: 0.14, slideTo: 780 });
   }
 
   // 🌠 每颗流星：柔和下行哨音 + 偶尔的高音闪烁

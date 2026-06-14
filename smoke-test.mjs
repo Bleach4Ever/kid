@@ -1011,6 +1011,74 @@ const cheerState = await page.evaluate(async () => {
   return { cheered, anyCheer };
 });
 
+// ---------------- Wave 2：新玩具与跳舞派对（皮球 / 小鼓 / 跳舞派对 / 游行）----------------
+// 皮球：放下 → 是玩具(isPlayBall)、不被吃、会滚动；旁边的恐龙跑来顶它玩
+const playBallState = await page.evaluate(async () => {
+  const w = window.__world;
+  w.restoreWorld({ preset: 'park', skyIndex: 0, entities: [
+    { k: 'dino', s: 'triceratops', x: 2, z: 2, age: 80, egg: 999, hunger: 999 },
+  ] });
+  w.timeOfDay.restore(12); w.sky.snapTo(12);
+  const before = w.entities.length;
+  w.placeEntity({ x: 3.4, z: 2 }, 'playball');
+  const ball = [...w.entities].reverse().find((e) => e.isPlayBall);
+  const p0 = ball.object3d.position.clone();
+  await new Promise((r) => setTimeout(r, 1600));
+  return {
+    created: w.entities.length > before,
+    isToy: !!ball.isPlayBall,
+    persisted: ball.alive && !ball.consumed,                 // 没被吃掉（区别于零食球）
+    moved: ball.object3d.position.distanceTo(p0) > 0.05,     // 会滚/被顶动
+    dinoPlayed: w.entities.some((e) => e.isDinosaur && e.lifeState === 'playing'),
+  };
+});
+
+// 小鼓：放下 → 可点(isDrum)；点一下 → drum 事件 + danceUntil 窗口，附近恐龙进入 dancing
+const drumState = await page.evaluate(async () => {
+  const w = window.__world;
+  w.restoreWorld({ preset: 'park', skyIndex: 0, entities: [
+    { k: 'dino', s: 'triceratops', x: 2, z: 2, age: 80, egg: 999, hunger: 999 },
+  ] });
+  w.timeOfDay.restore(12); w.sky.snapTo(12);
+  w.placeEntity({ x: 2.6, z: 2 }, 'drum');
+  const drum = [...w.entities].reverse().find((e) => e.isDrum);
+  let drummed = 0; w.bus.on('drum', () => drummed++);
+  drum.pet(w.ctx);
+  const danceSet = w.ctx.danceUntil > w.ctx.time;
+  await new Promise((r) => setTimeout(r, 400));
+  const dancing = w.entities.some((e) => e.isDinosaur && e.lifeState === 'dancing');
+  return { created: !!drum, drummed, danceSet, dancing };
+});
+
+// 跳舞派对世界事件：触发 → active；快进 16s → 自动结束（仿其他事件）
+const danceParty = await page.evaluate(() => {
+  const w = window.__world;
+  w.worldEvents.trigger('danceParty');
+  const active = w.worldEvents.active;
+  w.worldEvents._debugFastForward(16);
+  return { active, afterActive: w.worldEvents.active };
+});
+
+// 游行：任命领队（真实路径 anointParade）→ 就近 ≥3 只链成队 + paradeUntil 窗口；跟随者进入 parading
+const paradeState = await page.evaluate(async () => {
+  const w = window.__world;
+  w.restoreWorld({ preset: 'park', skyIndex: 0, entities: [
+    { k: 'dino', s: 'triceratops', x: 0, z: 0, age: 80, egg: 999, hunger: 999 },
+    { k: 'dino', s: 'triceratops', x: 2, z: 0, age: 80, egg: 999, hunger: 999 },
+    { k: 'dino', s: 'triceratops', x: 4, z: 0, age: 80, egg: 999, hunger: 999 },
+    { k: 'dino', s: 'triceratops', x: 6, z: 0, age: 80, egg: 999, hunger: 999 },
+  ] });
+  w.timeOfDay.restore(12); w.sky.snapTo(12);
+  w.ctx.danceUntil = 0; // 清掉上一段小鼓留下的跳舞窗口（否则跳舞优先级高于游行会掩盖它）
+  const dinos = w.entities.filter((e) => e.isDinosaur);
+  w.anointParade(dinos[0]);
+  const chained = dinos.filter((e) => e._paradeLeader).length;
+  const windowSet = w.ctx.paradeUntil > w.ctx.time;
+  await new Promise((r) => setTimeout(r, 800));
+  const parading = w.entities.some((e) => e.isDinosaur && e.lifeState === 'parading');
+  return { chained, windowSet, parading };
+});
+
 // ---------------- 阶段 9：健壮性 + PWA（刻意制造错误的段落必须放在最后） ----------------
 // 此前的完整流程必须零报错；从这里开始的错误是测试自己制造的
 const cleanConsoleErrors = consoleErrors.length;
@@ -1106,6 +1174,10 @@ console.log('nest on land (not in water):', nestLand);
 console.log('dino-to-dino play:', playState);
 console.log('best-friend bond + persistence:', bondState);
 console.log('group cheer:', cheerState);
+console.log('play ball toy:', playBallState);
+console.log('drum -> dance:', drumState);
+console.log('dance party event:', danceParty);
+console.log('parade follow-the-leader:', paradeState);
 console.log('pedia unlock:', pediaUnlock);
 console.log('pedia modal:', pediaModal);
 console.log('pedia close + place:', beforePlaceCount, '->', afterPlaceCount);
@@ -1182,7 +1254,7 @@ if (entityCount < 17 || dinosaurState.species.length < 14) {
   console.error('\n❌ dinosaurs were not placed (15 species expected)');
   process.exit(1);
 }
-if (!splashHidden || toolCount !== 9 || topCount !== 6) {
+if (!splashHidden || toolCount !== 11 || topCount !== 6) {
   console.error('\n❌ UI not wired correctly');
   process.exit(1);
 }
@@ -1307,6 +1379,22 @@ if (cheerState.cheered < 1 || !cheerState.anyCheer) {
   console.error('\n❌ group cheer event did not propagate to nearby dinos', cheerState);
   process.exit(1);
 }
+if (!playBallState.created || !playBallState.isToy || !playBallState.persisted || !playBallState.moved) {
+  console.error('\n❌ play ball is not a persistent rolling toy', playBallState);
+  process.exit(1);
+}
+if (!drumState.created || drumState.drummed !== 1 || !drumState.danceSet || !drumState.dancing) {
+  console.error('\n❌ drum tap did not start a dance window / nearby dino did not dance', drumState);
+  process.exit(1);
+}
+if (!danceParty.active || danceParty.afterActive) {
+  console.error('\n❌ dance party event did not start/end correctly', danceParty);
+  process.exit(1);
+}
+if (paradeState.chained !== 3 || !paradeState.windowSet || !paradeState.parading) {
+  console.error('\n❌ parade did not chain followers / enter parading state', paradeState);
+  process.exit(1);
+}
 if (!raptorUnlockedByFeed) {
   console.error('\n❌ feeding milestone (fed×3) did not unlock raptor');
   process.exit(1);
@@ -1367,7 +1455,7 @@ if (!EVENT_UNLOCKS.every((id) => magicSetup.unlocks.includes(id))) {
   console.error('\n❌ 20 stars did not unlock all event.* ids');
   process.exit(1);
 }
-if (!magicPanel.open || magicPanel.visibleBtns !== 6) {
+if (!magicPanel.open || magicPanel.visibleBtns !== 7) {
   console.error('\n❌ magic panel should show all 5 buttons after unlocking everything');
   process.exit(1);
 }
@@ -1395,7 +1483,7 @@ if (finalTriangles < 1000) {
   console.error('\n❌ rendering broken after world events');
   process.exit(1);
 }
-const EXPECTED_CATS = ['earth', 'earth', 'plant', 'plant', 'plant', 'special', 'special', 'special', 'herb'];
+const EXPECTED_CATS = ['earth', 'earth', 'plant', 'plant', 'plant', 'special', 'special', 'special', 'special', 'special', 'herb'];
 if (JSON.stringify(tutStart.dataCats) !== JSON.stringify(EXPECTED_CATS)) {
   console.error('\n❌ toolbar data-cat attributes wrong');
   process.exit(1);

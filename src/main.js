@@ -26,6 +26,8 @@ import { Unlocks } from './systems/Unlocks.js';
 import { createTree, createFlower } from './entities/Tree.js';
 import { createBubble } from './entities/Bubble.js';
 import { createTreatBall } from './entities/TreatBall.js';
+import { createPlayBall, PLAYBALL_R } from './entities/PlayBall.js';
+import { createDrum } from './entities/Drum.js';
 import { createScenery, pickScenery, SCENERY_KINDS } from './entities/Scenery.js';
 import { createDinosaur, SPECIES } from './entities/Dinosaur.js';
 import { createEgg, createNest as createNestEntity, createPoop, createMysteryEgg } from './entities/Ecosystem.js';
@@ -273,6 +275,22 @@ function placeEntity(point, kind) {
     audio.playPlop();
     ctx.treatUntil = ctx.time + 28; // 与零食球寿命相当：此后恐龙才停止扫描，省性能
     return; // 零食球是玩具，不计入图鉴/里程碑
+  } else if (kind === 'playball') {
+    // 皮球：放下一颗弹力球，给个随机小推力先滚两步；恐龙跑来顶着玩。LIMITS.playball 控量。
+    const groundY = Math.max(SEA_LEVEL, terrain.getHeightAt(point.x, point.z));
+    const a = Math.random() * Math.PI * 2;
+    const ball = createPlayBall({ x: Math.cos(a) * 1.6, z: Math.sin(a) * 1.6 });
+    addEntity(ball, new THREE.Vector3(point.x, groundY + PLAYBALL_R, point.z));
+    audio.playPlop();
+    ctx.playBallUntil = ctx.time + 62; // 略超皮球寿命：恐龙在此前才扫描追球，省性能
+    bus.emit('place', { kind: 'playball' }); // 仅供任务奖励（图鉴/里程碑只认物种 kind，无副作用）
+    return;
+  } else if (kind === 'drum') {
+    // 小鼓：放下一面小鼓（可点 → 鼓点 + 附近恐龙跳舞）。LIMITS.drum 控量。
+    const groundY = Math.max(SEA_LEVEL, terrain.getHeightAt(point.x, point.z));
+    addEntity(createDrum(), new THREE.Vector3(point.x, groundY, point.z));
+    audio.playPlop();
+    return; // 敲鼓（点击）才触发跳舞，放置本身不发事件
   } else {
     // 硬上限：活恐龙到顶 → 轻 squeak + 计数标签抖动，拒绝放置
     if (aliveDinoCount() >= quality.dinoCap) {
@@ -554,6 +572,31 @@ function startChorus(lead) {
   });
 }
 
+// 游行队列：人多时点一只地面恐龙 → 就近最多 8 只排成一条龙跟随它（限时 16s）。
+// 仅在「没有进行中的游行」且「附近 ≥3 只」时触发，平时点击就是普通抚摸，不会每点必游行。
+function anointParade(leader) {
+  if (ctx.paradeUntil && ctx.time < ctx.paradeUntil) return; // 已有游行进行中
+  const lp = leader.object3d.position;
+  const followers = [];
+  for (const e of entities) {
+    if (e === leader || !e.isDinosaur || !e.alive || e.consumed || e.flying || e.swimming) continue;
+    if (e.lifeState === 'sleeping') continue;
+    const d2 = (e.object3d.position.x - lp.x) ** 2 + (e.object3d.position.z - lp.z) ** 2;
+    if (d2 < 225) followers.push({ e, d2 }); // 15u 内
+  }
+  if (followers.length < 3) return; // 人不够 → 这次只是普通抚摸
+  followers.sort((a, b) => a.d2 - b.d2);
+  let prev = leader;
+  followers.slice(0, 8).forEach(({ e }) => { e._paradeLeader = prev; prev = e; }); // conga：各自跟在前一只身后
+  leader._isParadeLeader = true;
+  ctx.paradeUntil = ctx.time + 16;
+  audio.playWhistle();
+  particles.burst({ x: lp.x, y: lp.y + leader.size * 1.4, z: lp.z }, {
+    count: 16, colors: ['#ffd166', '#ff5e8a', '#4cc9f0', '#06d6a0'], speed: 2, gravity: -0.6, life: 1.1, size: 0.2,
+  });
+  bus.emit('parade', {});
+}
+
 let lastSculptEmit = -Infinity;
 const actions = {
   sculpt: (point, dir) => {
@@ -570,6 +613,7 @@ const actions = {
     if (entity.isDinosaur && entity.getHunger)
       hungerBubble.show(entity, (e) => e.feed?.(ctx)); // 头顶泡泡，饿了可手动喂
     if (entity.isDinosaur && entity.species) startChorus(entity); // 点一只 → 同伴依次应和
+    if (entity.isDinosaur && !entity.flying && !entity.swimming) anointParade(entity); // 人多时点一只 → 带队游行
   },
   tickle: (entity) => entity.tickle?.(ctx), // 挠痒工具点恐龙
   // 流星许愿：点中流星 → 喂饱最饿的恐龙 + 花朵开放 + 漫天闪光
@@ -605,7 +649,7 @@ const input = new Input({
   // 神秘蛋（点一下 = 开启）与海洋生物（点一下 = 可爱反应）也算可点目标
   getPetTargets: () => {
     const list = entities
-      .filter((e) => ((e.isDinosaur && (!e.flying || e.perched)) || e.isMysteryEgg || e.isSeaLife) && e.alive && !e.consumed)
+      .filter((e) => ((e.isDinosaur && (!e.flying || e.perched)) || e.isMysteryEgg || e.isSeaLife || e.isDrum) && e.alive && !e.consumed)
       .map((e) => e.object3d);
     // 流星雨期间：把可见流星的碰撞球也加进来，点中即许愿
     if (worldEvents.active && worldEvents.current?.id === 'meteor') {
@@ -636,7 +680,7 @@ function ensureNight() {
   }
 }
 
-const EVENT_IDS = new Set(['flowerRain', 'meteor', 'aurora', 'volcano']);
+const EVENT_IDS = new Set(['flowerRain', 'meteor', 'aurora', 'volcano', 'danceParty']);
 
 // 昼夜切换的 0.4s 全屏暖橙/深蓝闪光（纯装饰，pointer-events:none）
 const skyFlash = document.createElement('div');
@@ -686,6 +730,12 @@ function onAction(id) {
     worldEvents.trigger(id, audio);
     // 极光：让地面恐龙在极光持续期间停下抬头望天（与 WorldEvents 极光时长一致）
     if (id === 'aurora') ctx.auroraUntil = ctx.time + 18;
+    // 跳舞派对：全场地面恐龙朝镜头中心聚拢一起跳（与事件时长一致）
+    if (id === 'danceParty') {
+      const tgt = stage.controls.target;
+      ctx.danceTo = { x: tgt.x, z: tgt.z };
+      ctx.danceUntil = ctx.time + 15;
+    }
   } else if (id === 'pedia') {
     pedia.toggle();
   } else if (id === 'settings') {
@@ -778,7 +828,11 @@ const ctx = {
   bloom: 1,         // 花朵开放度（晴/彩虹=1，阴雨=0），花朵据此缓动开合
   bubbleUntil: 0,   // 有泡泡在场的截止 ctx.time（恐龙只在此前扫描追泡泡，省性能）
   treatUntil: 0,    // 有零食球在场的截止 ctx.time（恐龙只在此前扫描追零食球，省性能）
+  playBallUntil: 0, // 有皮球在场的截止 ctx.time（恐龙只在此前扫描追皮球，省性能）
   auroraUntil: 0,   // 极光持续的截止 ctx.time（恐龙在此前停下抬头望天）
+  danceUntil: 0,    // 跳舞（小鼓/派对）持续的截止 ctx.time（恐龙在此前随拍蹦跳）
+  danceTo: null,    // 跳舞聚拢点 {x,z}
+  paradeUntil: 0,   // 游行队列持续的截止 ctx.time（跟随者在此前排队跟队）
 };
 const clock = new Clock(timeOfDay); // 左下角卡通时钟（表盘 + 数字）
 const frameClock = new THREE.Clock();
@@ -893,7 +947,8 @@ window.__world = {
   clock,
   variants: { roll: rollVariant, VARIANTS },
   seaLevel: SEA_LEVEL,
-  ctx, // 调试/测试句柄：直接读写 auroraUntil/treatUntil/bubbleUntil 等运行时标志
+  anointParade, // 调试/测试句柄：任命游行领队
+  ctx, // 调试/测试句柄：直接读写 auroraUntil/treatUntil/bubbleUntil/danceUntil/paradeUntil 等运行时标志
   lastPet: 0, // 调试计数：冒烟测试验证“点恐龙=抚摸”
 };
 bus.on('pet', () => { window.__world.lastPet++; });

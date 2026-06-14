@@ -891,6 +891,7 @@ export function createDinosaur(species, saved = null, opts = {}) {
   let startleCool = Math.random() * 2;       // 食草龙受惊冷却，避免一群龙抖个不停
   let spinT = -1;                            // 挠痒到位的开心大转圈计时（-1=没在转）
   let treatCool = 0;                         // 啃零食球的间隔冷却（避免每帧狂啃）
+  let ballCool = 0;                          // 顶皮球的间隔冷却（避免每帧狂顶）
   let gazeWonderTimer = 0;                    // 极光仰望时的惊叹小粒子节拍
   let nuzzleCool = 1 + Math.random() * 5;     // 宝宝蹭领队的间隔
   let muddyTimer = 50 + Math.random() * 40;   // 沾泥/干掉的计时（洗澡玩法）
@@ -1414,6 +1415,49 @@ export function createDinosaur(species, saved = null, opts = {}) {
       }
     }
 
+    // 跳舞：鼓声/跳舞派对期间，地面恐龙就近聚拢并随全局节拍上下蹦跳（情绪：超开心）
+    if (
+      ctx.danceUntil && ctx.time < ctx.danceUntil &&
+      !wrapper.flying && !wrapper.swimming &&
+      wrapper.lifeState !== 'sleeping' && wrapper.lifeState !== 'laying'
+    ) {
+      wrapper.lifeState = 'dancing';
+      wrapper.target = null;
+      alertMarker.visible = false;
+      if (ctx.danceTo) {
+        const dx = ctx.danceTo.x - group.position.x, dz = ctx.danceTo.z - group.position.z;
+        if (Math.hypot(dx, dz) > 3.5) moveToward(ctx.danceTo, dt, ctx.terrain, 1.2); // 松松聚拢，不挤成一团
+      }
+      const hop = Math.max(0, Math.sin(ctx.time * 6)); // 全局节拍 → 看起来同步
+      const p = group.position;
+      p.y = Math.max(ctx.seaLevel, ctx.terrain.getHeightAt(p.x, p.z)) + hop * wrapper.size * 0.4;
+      group.rotation.y += dt * 2.4; // 轻轻转圈
+      group.scale.set(visualScale * (1 + hop * 0.06), visualScale * (1 - hop * 0.05), visualScale * (1 + hop * 0.06));
+      return;
+    }
+
+    // 游行队列：被点名任命的领队带队，附近恐龙排成一条龙跟在前一只身后（限时；让位睡眠/产蛋/跳舞）
+    if (
+      ctx.paradeUntil && ctx.time < ctx.paradeUntil &&
+      wrapper._paradeLeader && wrapper._paradeLeader.alive && !wrapper._paradeLeader.consumed &&
+      !wrapper.flying && !wrapper.swimming && wrapper.lifeState !== 'sleeping' && wrapper.lifeState !== 'laying'
+    ) {
+      wrapper.lifeState = 'parading';
+      wrapper.target = null;
+      alertMarker.visible = false;
+      const L = wrapper._paradeLeader.object3d.position;
+      const lr = wrapper._paradeLeader.object3d.rotation.y;
+      const back = 1.3 + wrapper.size * 0.6; // 站到前一只身后约一身位
+      const tx = L.x - Math.sin(lr) * back;
+      const tz = L.z - Math.cos(lr) * back;
+      const d = Math.hypot(tx - group.position.x, tz - group.position.z);
+      if (d > 0.6) moveToward({ x: tx, z: tz }, dt, ctx.terrain, d > 4 ? 1.7 : 1.1); // 落后就快追，跟上就匀速
+      return;
+    }
+    if ((!ctx.paradeUntil || ctx.time >= ctx.paradeUntil) && wrapper._paradeLeader) {
+      wrapper._paradeLeader = null; // 游行结束 → 清掉链指针，避免泄漏
+    }
+
     // 极光仰望：极光降临时，地面恐龙停下脚步、坐低一点、缓缓抬头望天（情感「啊~」时刻）
     if (
       ctx.auroraUntil && ctx.time < ctx.auroraUntil &&
@@ -1535,6 +1579,38 @@ export function createDinosaur(species, saved = null, opts = {}) {
           ctx.particles.burst({ x: bp.x, y: bp.y + 0.2, z: bp.z }, {
             count: 6, colors: ['#ffd98a', '#f6a35c', '#fff3d6'], speed: 1.4, gravity: 5, life: 0.5, size: 0.13,
           });
+        }
+        return;
+      }
+    }
+
+    // 追皮球：附近有彩色皮球就跑去顶一下（纯玩耍、不进食；多只可追同一个；飞行/游泳/睡觉不参与）
+    if (ballCool > 0) ballCool -= dt;
+    if (
+      ctx.playBallUntil && ctx.time < ctx.playBallUntil &&
+      !wrapper.flying && !wrapper.swimming && wrapper.lifeState !== 'sleeping'
+    ) {
+      let ball = null, bd = 144; // 12u 内找最近的皮球
+      for (const e of ctx.entities) {
+        if (!e.isPlayBall || !e.alive || e.consumed) continue;
+        const dx = e.object3d.position.x - group.position.x;
+        const dz = e.object3d.position.z - group.position.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < bd) { bd = d2; ball = e; }
+      }
+      if (ball) {
+        wrapper.lifeState = 'playing';
+        wrapper.target = null;
+        alertMarker.visible = false;
+        const bp = ball.object3d.position;
+        const d = moveToward({ x: bp.x, z: bp.z }, dt, ctx.terrain, 1.6);
+        if (d <= Math.max(1.0, wrapper.size * 0.9) && ballCool <= 0) {
+          const dx = bp.x - group.position.x, dz = bp.z - group.position.z;
+          const inv = 1 / (Math.hypot(dx, dz) || 1);
+          if (ball.bounce(dx * inv, dz * inv, 4 + wrapper.size * 2, ctx)) { // 朝远离自己的方向顶飞
+            ballCool = 0.5;
+            wrapper.startEmote('pet', ctx); // 顶到了开心一下
+          }
         }
         return;
       }

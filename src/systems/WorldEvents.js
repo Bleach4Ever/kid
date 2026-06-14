@@ -37,6 +37,7 @@ export class WorldEvents {
     else if (id === 'meteor') this._startMeteor();
     else if (id === 'aurora') this._startAurora();
     else if (id === 'volcano') this._startVolcano();
+    else if (id === 'danceParty') this._startDanceParty();
   }
 
   reset() {
@@ -52,6 +53,7 @@ export class WorldEvents {
     else if (cur.id === 'meteor') this._updateMeteor(cur);
     else if (cur.id === 'aurora') this._updateAurora(cur, dt);
     else if (cur.id === 'volcano') this._updateVolcano(cur, dt);
+    else if (cur.id === 'danceParty') this._updateDanceParty(cur, dt);
     if (cur.t >= cur.dur) this._end(true);
   }
 
@@ -133,6 +135,69 @@ export class WorldEvents {
           break;
         }
       }
+    }
+  }
+
+  // ---------------- 🎉 跳舞派对：欢快 BGM + 五彩纸屑 + disco 光斑，全场恐龙一起跳 ----------------
+  _startDanceParty() {
+    const count = 180;
+    const span = WORLD_SIZE * 0.7;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    const vel = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * span;
+      pos[i * 3 + 1] = 4 + Math.random() * 22;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * span;
+      vel[i] = 3 + Math.random() * 3;
+      tmpColor.set(PETAL_COLORS[(Math.random() * PETAL_COLORS.length) | 0]);
+      col[i * 3] = tmpColor.r;
+      col[i * 3 + 1] = tmpColor.g;
+      col[i * 3 + 2] = tmpColor.b;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const mat = new THREE.PointsMaterial({
+      size: 0.34, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false,
+    });
+    const points = new THREE.Points(geo, mat);
+    this.scene.add(points);
+    this.audio?.startParty();
+    this.current = {
+      id: 'danceParty', t: 0, dur: 15, count, span, geo, mat, points, vel, nextBurst: 0,
+      cleanup: () => {
+        this.scene.remove(points);
+        geo.dispose();
+        mat.dispose();
+        this.audio?.stopParty();
+      },
+    };
+  }
+
+  _updateDanceParty(cur, dt) {
+    const p = cur.geo.attributes.position;
+    for (let i = 0; i < cur.count; i++) {
+      let y = p.getY(i) - cur.vel[i] * dt;
+      if (y < SEA_LEVEL - 1) {
+        y = 22 + Math.random() * 6;
+        p.setX(i, (Math.random() - 0.5) * cur.span);
+        p.setZ(i, (Math.random() - 0.5) * cur.span);
+      }
+      p.setX(i, p.getX(i) + Math.sin(this.time * 3 + i) * 1.6 * dt); // 飘舞摇摆
+      p.setY(i, y);
+    }
+    p.needsUpdate = true;
+    const left = cur.dur - cur.t;
+    cur.mat.opacity = 0.95 * Math.min(1, left / 1.5); // 最后 1.5s 淡出
+    // disco 光斑：每 0.5s 在地图中心附近迸发一簇彩色光点
+    if (cur.t >= cur.nextBurst && cur.t < cur.dur - 1) {
+      cur.nextBurst += 0.5;
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * WORLD_SIZE * 0.3;
+      this.particles.burst({ x: Math.cos(a) * r, y: 1.5, z: Math.sin(a) * r }, {
+        count: 8, colors: ['#ffd166', '#06d6a0', '#4cc9f0', '#ff5e8a', '#b58cff'], speed: 2.4, gravity: -0.5, life: 1.0, size: 0.2,
+      });
     }
   }
 

@@ -28,6 +28,8 @@ const TEMPLATES = [
   { id: 'eat', icon: '😋', count: 2, match: (type) => type === 'eat' },
   { id: 'play', icon: '🤍', count: 1, match: (type) => type === 'play' },       // 看见两只恐龙一起玩
   { id: 'befriend', icon: '💞', count: 1, match: (type) => type === 'befriend' }, // 和一只恐龙成为好朋友
+  { id: 'playball', icon: '⚽', count: 1, match: (type, p) => type === 'place' && p.kind === 'playball' }, // 放一个皮球
+  { id: 'drumBeat', icon: '🥁', count: 3, match: (type) => type === 'drum' },    // 敲三下小鼓
   {
     id: 'petSpecies', species: true, badge: '💗', count: 2,
     match: (type, p, q) => type === 'pet' && p.species === q.species,
@@ -41,6 +43,7 @@ const MILESTONES = [
   { stars: 3, id: 'egg.golden', icon: '🥚' },
   { stars: 6, id: 'event.flowerRain', icon: '🌸' },
   { stars: 10, id: 'event.meteor', icon: '🌠' },
+  { stars: 12, id: 'event.danceParty', icon: '🎉' }, // 🎉 跳舞派对：中期解锁、最欢乐的事件
   { stars: 15, id: 'event.aurora', icon: '🌌' },
   { stars: 20, id: 'event.volcano', icon: '🌋' },
   // 🍀 幸运符：变体概率翻倍 + 神秘蛋间隔 -25%（rollVariant / MysteryEggs 直接读 unlocks）
@@ -61,7 +64,7 @@ export class Quests {
     this._applyUnlocks(profile.get('unlocks', []));
     this._applyTitles();
     onLangChange(() => this._applyTitles());
-    for (const type of ['place', 'hatch', 'sculpt', 'eat', 'pet', 'action', 'raised', 'play', 'befriend']) {
+    for (const type of ['place', 'hatch', 'sculpt', 'eat', 'pet', 'action', 'raised', 'play', 'befriend', 'drum']) {
       bus.on(type, (payload) => this._onEvent(type, payload));
     }
     while (this.active.length < ACTIVE_COUNT) this._draw();

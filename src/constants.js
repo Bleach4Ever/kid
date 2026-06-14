@@ -17,6 +17,8 @@ export const LIMITS = {
   scenery: 140,
   bubble: 24,
   treat: 10,
+  playball: 6,
+  drum: 6,
   poop: 80,
   fish: 6,
   jelly: 6,

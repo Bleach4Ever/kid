@@ -12,6 +12,8 @@ export const BASE_TOOLS = [
   { id: 'bubble', icon: '🫧', label: 'tool.bubble', type: 'place', kind: 'bubble', cat: 'special' },
   { id: 'tickle', icon: '🪶', label: 'tool.tickle', type: 'tickle', cat: 'special' },
   { id: 'treat', icon: '🍪', label: 'tool.treat', type: 'place', kind: 'treat', cat: 'special' },
+  { id: 'playball', icon: '⚽', label: 'tool.playball', type: 'place', kind: 'playball', cat: 'special' },
+  { id: 'drum', icon: '🥁', label: 'tool.drum', type: 'place', kind: 'drum', cat: 'special' },
 ];
 
 // 恐龙按钮直接由物种表生成：加物种零工具栏代码；按类别排序保持分组紧凑
@@ -48,6 +50,7 @@ export const MAGIC_ACTIONS = [
   { id: 'meteor', icon: '🌠', label: 'action.meteor', unlock: 'event.meteor' },
   { id: 'aurora', icon: '🌌', label: 'action.aurora', unlock: 'event.aurora' },
   { id: 'volcano', icon: '🌋', label: 'action.volcano', unlock: 'event.volcano' },
+  { id: 'danceParty', icon: '🎉', label: 'action.danceParty', unlock: 'event.danceParty' }, // 末尾追加，保持既有 nth() 索引
 ];
 
 export class Tools {
