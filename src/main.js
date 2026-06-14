@@ -654,6 +654,7 @@ const actions = {
     if (entity.isDinosaur && !entity.flying && !entity.swimming) anointParade(entity); // 人多时点一只 → 带队游行
   },
   tickle: (entity) => entity.tickle?.(ctx), // 挠痒工具点恐龙
+  dressup: (entity) => entity.dressUp?.(ctx), // 打扮工具点恐龙 → 换配饰
   // 流星许愿：点中流星 → 喂饱最饿的恐龙 + 花朵开放 + 漫天闪光
   wish: (meteorWrapper) => {
     const pos = meteorWrapper?.meteor?.obj?.position?.clone();

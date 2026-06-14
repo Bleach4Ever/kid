@@ -3,6 +3,7 @@ import { WORLD_SIZE, SEA_LEVEL } from '../constants.js';
 import { clamp, easeOutBack, lerp, TAU } from '../utils.js';
 import { VARIANTS } from './Variants.js';
 import { attachHybridModel } from './HybridModel.js'; // 【试点】T-Rex 用 CC0 glTF 模型替换视觉
+import { buildAccessory, ACCESSORY_COUNT } from './Accessory.js'; // 打扮：头顶配饰
 
 const BOUND = WORLD_SIZE * 0.46;
 const MOUNTAIN_H = SEA_LEVEL + 3; // 翼龙夜栖偏好的「高山」高度门槛（约 3.6）
@@ -919,6 +920,17 @@ export function createDinosaur(species, saved = null, opts = {}) {
     }
   }
 
+  // 打扮：头顶配饰（派对帽/花环/蝴蝶结/皇冠），索引持久化（旧档无 acc → 0 不戴）
+  let accIdx = Number.isInteger(saved?.acc) ? ((saved.acc % ACCESSORY_COUNT) + ACCESSORY_COUNT) % ACCESSORY_COUNT : 0;
+  let accGroup = null;
+  function applyAccessory() {
+    if (accGroup) { group.remove(accGroup); accGroup = null; }
+    const a = buildAccessory(accIdx);
+    if (a) { a.position.set(0, 1.55, 0.35); accGroup = a; group.add(a); } // 头顶偏前，随体型缩放
+    wrapper.accIdx = accIdx;
+  }
+  applyAccessory(); // 读档已戴的配饰立即出现
+
   // 好朋友头顶的小爱心标记（懒建，仅成为好友后出现）
   function ensureBestFriendMarker() {
     if (bestFriendMarker) return bestFriendMarker;
@@ -1304,6 +1316,20 @@ export function createDinosaur(species, saved = null, opts = {}) {
     });
     ctx.bus.emit('feed', { species });
     addJoy(0.3);
+  };
+
+  // 打扮：点一下换下一件配饰（派对帽 → 花环 → 蝴蝶结 → 皇冠 → 不戴 → …），开心 +一点
+  wrapper.dressUp = (ctx) => {
+    if (!wrapper.alive || wrapper.consumed) return;
+    accIdx = (accIdx + 1) % ACCESSORY_COUNT;
+    applyAccessory();
+    ctx.audio?.playPlop?.();
+    addJoy(0.1);
+    const p = group.position;
+    ctx.particles?.burst({ x: p.x, y: p.y + wrapper.size * 1.6, z: p.z }, {
+      count: 8, colors: ['#ff8fb1', '#ffd166', '#4cc9f0', '#ffffff'], speed: 1.4, gravity: -0.6, life: 0.9, size: 0.16,
+    });
+    ctx.bus?.emit('dressup', { species });
   };
 
   wrapper.update = (dt, ctx) => {
@@ -2198,6 +2224,7 @@ export function createDinosaur(species, saved = null, opts = {}) {
     if (variant) state.vr = variant;
     if (wrapper.isBestFriend) state.bf = 1;            // 好朋友标记（旧档无此字段 → 读回默认非好友）
     if (wrapper._petCount) state.pc = Math.round(wrapper._petCount);
+    if (accIdx) state.acc = accIdx;                    // 头顶配饰索引（0 不戴则省略）
     return state;
   };
 

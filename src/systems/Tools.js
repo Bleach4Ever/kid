@@ -14,6 +14,7 @@ export const BASE_TOOLS = [
   { id: 'treat', icon: '🍪', label: 'tool.treat', type: 'place', kind: 'treat', cat: 'special' },
   { id: 'playball', icon: '⚽', label: 'tool.playball', type: 'place', kind: 'playball', cat: 'special' },
   { id: 'drum', icon: '🥁', label: 'tool.drum', type: 'place', kind: 'drum', cat: 'special' },
+  { id: 'dressup', icon: '🎀', label: 'tool.dressup', type: 'dressup', cat: 'special' },
 ];
 
 // 恐龙按钮直接由物种表生成：加物种零工具栏代码；按类别排序保持分组紧凑

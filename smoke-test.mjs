@@ -1132,6 +1132,27 @@ const seasonState = await page.evaluate(() => {
   return { winterId, winterTint, autumnId, summerCleared };
 });
 
+// 打扮：点恐龙循环换配饰（accIdx 0→1→…→0），存档往返保留，触发 dressup 事件
+const dressState = await page.evaluate(() => {
+  const w = window.__world;
+  w.profile.set('stickers', {});
+  w.restoreWorld({ preset: 'park', skyIndex: 0, entities: [
+    { k: 'dino', s: 'triceratops', x: 2, z: 2, age: 80, egg: 999, hunger: 999 },
+  ] });
+  const dino = w.entities.find((e) => e.isDinosaur);
+  const start = dino.accIdx || 0;
+  let dressed = 0; w.bus.on('dressup', () => dressed++);
+  dino.dressUp(w.ctx); // 戴第一件
+  const afterIdx = dino.accIdx;
+  const hasMesh = dino.object3d.children.length > 0;
+  const saved = dino.getSaveState().acc;
+  // 往返：带 acc 的存档恢复 → 仍戴着
+  w.restoreWorld({ preset: 'park', skyIndex: 0, entities: [{ k: 'dino', s: 'triceratops', x: 2, z: 2, age: 80, acc: saved }] });
+  const restoredIdx = w.entities.find((e) => e.isDinosaur)?.accIdx;
+  const stickerGot = !!w.profile.get('stickers').earned?.dressup;
+  return { changed: afterIdx !== start && afterIdx === 1, hasMesh, savedAcc: saved, restored: restoredIdx === saved, dressed, stickerGot };
+});
+
 // 心情/开心值：喂食+抚摸大幅提升，封顶 1，永不低于基线 0.45（无失败养成）
 const moodState = await page.evaluate(() => {
   const w = window.__world;
@@ -1263,6 +1284,7 @@ console.log('parade follow-the-leader:', paradeState);
 console.log('sticker book:', stickerState);
 console.log('new biomes (snow/beach):', biomeState);
 console.log('seasons cycle:', seasonState);
+console.log('dress up:', dressState);
 console.log('mood/joy:', moodState);
 console.log('dig treasure:', digTreasure);
 console.log('pedia unlock:', pediaUnlock);
@@ -1341,7 +1363,7 @@ if (entityCount < 17 || dinosaurState.species.length < 14) {
   console.error('\n❌ dinosaurs were not placed (15 species expected)');
   process.exit(1);
 }
-if (!splashHidden || toolCount !== 11 || topCount !== 7) {
+if (!splashHidden || toolCount !== 12 || topCount !== 7) {
   console.error('\n❌ UI not wired correctly');
   process.exit(1);
 }
@@ -1484,7 +1506,7 @@ if (paradeState.chained !== 3 || !paradeState.windowSet || !paradeState.parading
 }
 if (!stickerState.earnedBefriend || !stickerState.badgeOn || stickerState.drumBefore ||
     !stickerState.drumAfter || !stickerState.persisted || !stickerState.visible ||
-    stickerState.cards !== 17 || stickerState.lit < 2 || !stickerState.closed) {
+    stickerState.cards !== 18 || stickerState.lit < 2 || !stickerState.closed) {
   console.error('\n❌ sticker book award/threshold/persist/modal broken', stickerState);
   process.exit(1);
 }
@@ -1504,6 +1526,11 @@ if (!digTreasure.spawned) {
 }
 if (!moodState.rose || !moodState.capped || !moodState.neverSad) {
   console.error('\n❌ joy meter did not rise / clamp to [0.45, 1]', moodState);
+  process.exit(1);
+}
+if (!dressState.changed || !dressState.hasMesh || dressState.savedAcc !== 1 ||
+    !dressState.restored || dressState.dressed !== 1 || !dressState.stickerGot) {
+  console.error('\n❌ dress-up cycle / save round-trip / sticker broken', dressState);
   process.exit(1);
 }
 if (!raptorUnlockedByFeed) {
@@ -1594,7 +1621,7 @@ if (finalTriangles < 1000) {
   console.error('\n❌ rendering broken after world events');
   process.exit(1);
 }
-const EXPECTED_CATS = ['earth', 'earth', 'plant', 'plant', 'plant', 'special', 'special', 'special', 'special', 'special', 'herb'];
+const EXPECTED_CATS = ['earth', 'earth', 'plant', 'plant', 'plant', 'special', 'special', 'special', 'special', 'special', 'special', 'herb'];
 if (JSON.stringify(tutStart.dataCats) !== JSON.stringify(EXPECTED_CATS)) {
   console.error('\n❌ toolbar data-cat attributes wrong');
   process.exit(1);

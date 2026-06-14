@@ -71,6 +71,8 @@ export class Input {
         this.actions.wish?.(petTarget);
       } else if (this.tools.current?.type === 'tickle' && petTarget.isDinosaur) {
         this.actions.tickle?.(petTarget);
+      } else if (this.tools.current?.type === 'dressup' && petTarget.isDinosaur) {
+        this.actions.dressup?.(petTarget);
       } else {
         this.actions.pet(petTarget);
       }

@@ -18,6 +18,7 @@ const STICKERS = [
   { id: 'flower', emoji: '🌼', ev: 'place', need: 12, when: (p) => p.kind === 'flower' },
   { id: 'ball', emoji: '⚽', ev: 'place', need: 1, when: (p) => p.kind === 'playball' },
   { id: 'drum', emoji: '🥁', ev: 'drum', need: 3 },
+  { id: 'dressup', emoji: '🎀', ev: 'dressup', need: 1 },
   { id: 'dance', emoji: '🎉', ev: 'action', need: 1, when: (p) => p.id === 'danceParty' },
   { id: 'parade', emoji: '🚂', ev: 'parade', need: 1 },
   { id: 'rainbow', emoji: '🌈', ev: 'action', need: 1, when: (p) => p.id === 'rainbow' },
