@@ -1132,6 +1132,21 @@ const seasonState = await page.evaluate(() => {
   return { winterId, winterTint, autumnId, summerCleared };
 });
 
+// 心情/开心值：喂食+抚摸大幅提升，封顶 1，永不低于基线 0.45（无失败养成）
+const moodState = await page.evaluate(() => {
+  const w = window.__world;
+  w.restoreWorld({ preset: 'park', skyIndex: 0, entities: [
+    { k: 'dino', s: 'stegosaurus', x: 2, z: 2, age: 80, egg: 999, hunger: 999 },
+  ] });
+  w.timeOfDay.restore(12); w.sky.snapTo(12);
+  const dino = w.entities.find((e) => e.isDinosaur);
+  const base = dino.happy;
+  dino.feed(w.ctx); dino.pet(w.ctx);
+  const afterJoy = dino.happy;
+  for (let i = 0; i < 10; i++) dino.pet(w.ctx); // 反复互动也不超过 1
+  return { base, rose: afterJoy > base, capped: dino.happy <= 1, neverSad: dino.happy >= 0.45 };
+});
+
 // 挖到惊喜：造山（dir>0）小概率破土挖出一颗神秘蛋（强制掷中 + 跳过节流/冷却）
 const digTreasure = await page.evaluate(async () => {
   const w = window.__world;
@@ -1248,6 +1263,7 @@ console.log('parade follow-the-leader:', paradeState);
 console.log('sticker book:', stickerState);
 console.log('new biomes (snow/beach):', biomeState);
 console.log('seasons cycle:', seasonState);
+console.log('mood/joy:', moodState);
 console.log('dig treasure:', digTreasure);
 console.log('pedia unlock:', pediaUnlock);
 console.log('pedia modal:', pediaModal);
@@ -1484,6 +1500,10 @@ if (seasonState.winterId !== 'winter' || !seasonState.winterTint ||
 }
 if (!digTreasure.spawned) {
   console.error('\n❌ digging (raise) did not unearth a buried mystery egg', digTreasure);
+  process.exit(1);
+}
+if (!moodState.rose || !moodState.capped || !moodState.neverSad) {
+  console.error('\n❌ joy meter did not rise / clamp to [0.45, 1]', moodState);
   process.exit(1);
 }
 if (!raptorUnlockedByFeed) {

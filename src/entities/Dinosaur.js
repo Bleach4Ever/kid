@@ -907,6 +907,17 @@ export function createDinosaur(species, saved = null, opts = {}) {
   // 好朋友：被反复抚摸建立的羁绊，持久化（旧档无 bf/pc 字段 → 默认非好友、计数 0）
   wrapper.isBestFriend = saved?.bf === 1;
   wrapper._petCount = Number.isFinite(saved?.pc) ? saved.pc : 0;
+  // 开心值（会话内、不入档）：抚摸/喂食/玩耍都会涨，缓缓沉回中性基线（永不变「难过」）。
+  // 很开心时身上泛爱心光环；一口气涨很多（喂食/挠痒）会乐得转个圈。
+  wrapper.happy = 0.5;
+  let auraTimer = 0;
+  function addJoy(amount) {
+    const before = wrapper.happy;
+    wrapper.happy = Math.min(1, wrapper.happy + amount);
+    if (before < 0.9 && wrapper.happy >= 0.9 && !wrapper.flying && !wrapper.swimming && spinT < 0 && emoteTime < 0) {
+      spinT = 0; // 乐得原地转个圈（复用挠痒的开心转圈）
+    }
+  }
 
   // 好朋友头顶的小爱心标记（懒建，仅成为好友后出现）
   function ensureBestFriendMarker() {
@@ -1196,6 +1207,7 @@ export function createDinosaur(species, saved = null, opts = {}) {
     wrapper.startEmote('pet', ctx);
     ctx.audio.playCry(species);
     ctx.bus.emit('pet', { species });
+    addJoy(0.22);
     // 好朋友羁绊：反复抚摸到阈值 → 升级为好朋友，头顶常驻小爱心 + 一次闪亮庆祝
     wrapper._petCount = (wrapper._petCount || 0) + 1;
     if (!wrapper.isBestFriend && wrapper._petCount >= BEST_FRIEND_PETS) {
@@ -1254,6 +1266,7 @@ export function createDinosaur(species, saved = null, opts = {}) {
       wakeTimer = 20;
       if (wrapper._snoring) { ctx.audio?.stopSnore?.(wrapper.object3d.id); wrapper._snoring = false; }
     }
+    addJoy(0.18);
     wrapper._tickleCount = (wrapper._tickleCount || 0) + 1;
     wrapper._tickleDecay = 2.5;
     if (wrapper._tickleCount >= 4) {
@@ -1290,6 +1303,7 @@ export function createDinosaur(species, saved = null, opts = {}) {
       gravity: -1.6, life: 1.1, speed: 2.3, size: 0.22,
     });
     ctx.bus.emit('feed', { species });
+    addJoy(0.3);
   };
 
   wrapper.update = (dt, ctx) => {
@@ -1323,7 +1337,8 @@ export function createDinosaur(species, saved = null, opts = {}) {
     const intro = age < 0.45 ? Math.max(0.001, easeOutBack(age / 0.45)) : 1;
     visualScale += (desiredScale * intro - visualScale) * Math.min(1, dt * 5);
     // 呼吸微动：轻微的整体起伏，让所有恐龙都「活」起来（emote/被吃时各自的分支会覆盖）
-    const breathe = 1 + Math.sin((age + breathePhase) * 2.2) * 0.02;
+    // 越开心呼吸起伏越活泼（基线 0.02，满开心约 0.045）
+    const breathe = 1 + Math.sin((age + breathePhase) * 2.2) * (0.02 + Math.max(0, wrapper.happy - 0.5) * 0.05);
     group.scale.setScalar(visualScale * breathe);
     sleepMarker.visible = false;
 
@@ -1333,6 +1348,19 @@ export function createDinosaur(species, saved = null, opts = {}) {
       m.visible = true;
       m.position.y = 2.6 + Math.sin(ctx.time * 2 + breathePhase) * 0.16;
       m.children[0].rotation.y += dt * 1.6;
+    }
+
+    // 开心值：缓缓沉回中性基线（0.45，永不更低 → 不会「难过」）；很开心时身上泛爱心光环
+    wrapper.happy = Math.max(0.45, wrapper.happy - dt * 0.015);
+    if (wrapper.happy > 0.78 && ctx.particles) {
+      auraTimer -= dt;
+      if (auraTimer <= 0) {
+        auraTimer = 0.7 + Math.random() * 0.5;
+        const p = group.position;
+        ctx.particles.burst({ x: p.x, y: p.y + wrapper.size * 1.5, z: p.z }, {
+          count: 1, colors: HEART_COLORS, speed: 0.5, gravity: -0.9, life: 1.3, size: 0.15,
+        });
+      }
     }
 
     // sparkle 变体：每 2.5-4s 滴落 3 颗金色微粒（走共享粒子池，开销可忽略）
@@ -1985,6 +2013,7 @@ export function createDinosaur(species, saved = null, opts = {}) {
         ctx.spawnPoop(wrapper);
         ctx.audio.playEat();
         ctx.bus.emit('eat', { species, diet: wrapper.diet });
+        addJoy(0.12);
         wrapper.startEmote('eat', ctx);
         if (hybrid && wrapper.diet === 'carnivore') hybrid.react('Attack'); // 模型食肉龙：捕食咬一口
       }
@@ -2073,6 +2102,7 @@ export function createDinosaur(species, saved = null, opts = {}) {
         playPulse -= dt;
         if (playPulse <= 0 && ctx.particles) {
           playPulse = 0.5 + Math.random() * 0.4;
+          addJoy(0.05);
           const p = group.position;
           ctx.particles.burst({ x: p.x, y: p.y + wrapper.size * 1.3, z: p.z }, {
             count: 5, colors: EMOTE_PALETTE.play, speed: 1.2, gravity: -1.2, life: 1.0, size: 0.17,
