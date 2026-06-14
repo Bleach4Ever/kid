@@ -18,6 +18,12 @@ const C_SNOW = new THREE.Color('#fbfdff');
 
 const _c = new THREE.Color();
 
+// 生物群系底色：在高度配色之上整体染一层（雪地偏冰蓝、沙滩偏暖沙）
+const BIOME_TINT = {
+  snow: ['#dcebfb', 0.5],
+  beach: ['#f4e3ad', 0.28],
+};
+
 function colorForHeight(h) {
   if (h < -0.4) return _c.copy(C_SAND_DEEP);
   if (h < 0.5) return _c.copy(C_SAND).lerp(C_SAND_DEEP, smoothstep(0.5, -0.4, h));
@@ -70,6 +76,22 @@ export class Terrain {
       return 1.15 * edge - 1.5 * (1 - edge);
     }
 
+    if (preset === 'snow') {
+      // 雪原：起伏更明显的滑雪小丘（无水塘），整体染冰蓝
+      const base = (1 - smoothstep(0.20, 0.96, d)) * 3.0;
+      const hills =
+        (valueNoise(x * 0.10 + 20, z * 0.10 + 30) - 0.5) * 4.2 +
+        (valueNoise(x * 0.26 + 3, z * 0.26 + 8) - 0.5) * 1.4;
+      return clamp(base + hills * edge - 1.2 * (1 - edge), MIN_HEIGHT, MAX_HEIGHT);
+    }
+
+    if (preset === 'beach') {
+      // 沙滩：中间一片低平沙地 + 四周大片浅水（适合堆沙、玩水），整体染暖沙
+      const base = (1 - smoothstep(0.10, 0.7, d)) * 2.6;
+      const dunes = (valueNoise(x * 0.09 + 40, z * 0.09 + 15) - 0.5) * 1.6;
+      return clamp(base + dunes * edge - 1.0 - 1.4 * (1 - edge), MIN_HEIGHT, MAX_HEIGHT);
+    }
+
     if (preset === 'canyon') {
       // 峡谷：两侧高台地，中间一条随 z 蜿蜒的河谷
       const rim = smoothstep(0.34, 0.80, d) * edge * 6.2;
@@ -104,12 +126,22 @@ export class Terrain {
 
   generate(preset = this.preset || 'park') {
     this.preset = preset;
+    const bt = BIOME_TINT[preset];
+    this._biomeTint = bt ? new THREE.Color(bt[0]) : null;
+    this._biomeAmt = bt ? bt[1] : 0;
     for (let i = 0; i < this.pos.count; i++) {
       const x = this.pos.getX(i);
       const z = this.pos.getZ(i);
       this.pos.setY(i, this._heightForPreset(preset, x, z));
     }
     this.refresh();
+  }
+
+  // 季节染色（春花/秋叶/冬雪）：在生物群系底色之上再叠一层，仅切季时调用，开销可忽略
+  setSeasonTint(hex, amt) {
+    this._seasonTint = hex ? new THREE.Color(hex) : null;
+    this._seasonAmt = amt || 0;
+    this.recolor();
   }
 
   refresh() {
@@ -121,6 +153,8 @@ export class Terrain {
   recolor() {
     for (let i = 0; i < this.pos.count; i++) {
       const c = colorForHeight(this.pos.getY(i));
+      if (this._biomeTint) c.lerp(this._biomeTint, this._biomeAmt); // 生物群系底色
+      if (this._seasonTint) c.lerp(this._seasonTint, this._seasonAmt); // 季节叠色
       this.col.setXYZ(i, c.r, c.g, c.b);
     }
     this.col.needsUpdate = true;

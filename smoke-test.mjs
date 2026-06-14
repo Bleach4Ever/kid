@@ -1101,6 +1101,23 @@ const stickerState = await page.evaluate(() => {
   return { earnedBefriend, badgeOn, drumBefore, drumAfter, persisted, visible, cards, lit, closed };
 });
 
+// 新生物群系：雪原 / 沙滩 —— 切换预设 → 地形重生成 + 起始实体落地；沙滩四周有浅水
+const biomeState = await page.evaluate(() => {
+  const w = window.__world;
+  w.applyWorldPreset('snow');
+  const snowPreset = w.terrain.preset;
+  const snowEntities = w.entities.filter((e) => e.isDinosaur || e.kind === 'tree').length;
+  const snowTinted = !!w.terrain._biomeTint; // 雪地染了冰蓝底色
+  w.applyWorldPreset('beach');
+  const beachPreset = w.terrain.preset;
+  let beachWater = 0;
+  for (let x = -40; x <= 40; x += 8) for (let z = -40; z <= 40; z += 8) {
+    if (w.terrain.getHeightAt(x, z) < w.seaLevel) beachWater++;
+  }
+  w.applyWorldPreset('park'); // 还原，避免影响后续段落
+  return { snowPreset, snowEntities, snowTinted, beachPreset, beachWater };
+});
+
 // ---------------- 阶段 9：健壮性 + PWA（刻意制造错误的段落必须放在最后） ----------------
 // 此前的完整流程必须零报错；从这里开始的错误是测试自己制造的
 const cleanConsoleErrors = consoleErrors.length;
@@ -1201,6 +1218,7 @@ console.log('drum -> dance:', drumState);
 console.log('dance party event:', danceParty);
 console.log('parade follow-the-leader:', paradeState);
 console.log('sticker book:', stickerState);
+console.log('new biomes (snow/beach):', biomeState);
 console.log('pedia unlock:', pediaUnlock);
 console.log('pedia modal:', pediaModal);
 console.log('pedia close + place:', beforePlaceCount, '->', afterPlaceCount);
@@ -1422,6 +1440,11 @@ if (!stickerState.earnedBefriend || !stickerState.badgeOn || stickerState.drumBe
     !stickerState.drumAfter || !stickerState.persisted || !stickerState.visible ||
     stickerState.cards !== 17 || stickerState.lit < 2 || !stickerState.closed) {
   console.error('\n❌ sticker book award/threshold/persist/modal broken', stickerState);
+  process.exit(1);
+}
+if (biomeState.snowPreset !== 'snow' || biomeState.snowEntities < 1 || !biomeState.snowTinted ||
+    biomeState.beachPreset !== 'beach' || biomeState.beachWater < 1) {
+  console.error('\n❌ new biomes (snow/beach) did not generate terrain + entities', biomeState);
   process.exit(1);
 }
 if (!raptorUnlockedByFeed) {

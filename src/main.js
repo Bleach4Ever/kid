@@ -159,6 +159,23 @@ const PRESET_ENTITIES = {
     ['rock', -20, -12], ['bush', 22, 16], ['grass', -25, -2],
     ['mushroom', 20, -22], ['crystal', -15, 29],
   ],
+  // 雪原：起伏滑雪小丘（无水塘），实体散在中央陆地
+  snow: [
+    ['tree', -24, -10], ['tree', -16, 8], ['tree', 20, -6], ['tree', 26, 12],
+    ['tree', 4, 22], ['tree', -8, -22],
+    ['flower', -10, 4], ['flower', 6, -8], ['flower', 14, 10],
+    ['triceratops', -10, -2], ['stegosaurus', 8, 6], ['brachiosaurus', 0, 14],
+    ['pterosaur', 0, 0],
+    ['rock', -20, 10], ['crystal', 22, -14], ['mushroom', -14, 18], ['grass', 2, -4],
+  ],
+  // 沙滩：中央低平沙地 + 四周浅水，实体集中在中心 ~20 半径内
+  beach: [
+    ['tree', -14, -6], ['tree', 10, 8], ['tree', 16, -4], ['tree', -8, 12],
+    ['flower', -6, 2], ['flower', 4, -8], ['flower', 8, 6], ['flower', -12, 6],
+    ['triceratops', -8, -2], ['parasaurolophus', 6, 4], ['oviraptor', 12, 10],
+    ['pterosaur', 0, 0],
+    ['rock', -16, 8], ['grass', 4, 10], ['bush', 14, -10], ['reeds', -4, 16],
+  ],
   blank: [],
 };
 
@@ -953,6 +970,7 @@ window.__world = {
   variants: { roll: rollVariant, VARIANTS },
   seaLevel: SEA_LEVEL,
   anointParade, // 调试/测试句柄：任命游行领队
+  applyWorldPreset, // 调试/测试句柄：切换地图预设（生物群系）
   ctx, // 调试/测试句柄：直接读写 auroraUntil/treatUntil/bubbleUntil/danceUntil/paradeUntil 等运行时标志
   lastPet: 0, // 调试计数：冒烟测试验证“点恐龙=抚摸”
 };
