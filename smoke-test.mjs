@@ -421,13 +421,14 @@ const roostPredator = await page.evaluate(async () => {
   for (let i = 0; i < 5; i++) w.placeEntity({ x: -8 + i * 3, z: 8 }, 'pterosaur');
   const deadline = Date.now() + 14000;
   let perched = false;
-  let mosa = false;
-  while (Date.now() < deadline && !(perched && mosa)) {
+  let hunter = false;
+  while (Date.now() < deadline && !(perched && hunter)) {
     await new Promise((r) => setTimeout(r, 150));
     perched = w.entities.some((e) => e.species === 'pterosaur' && e.alive && e.perched);
-    mosa = w.entities.some((e) => e.species === 'mosasaurus' && e.alive);
+    // 水中天敌现在可能是沧龙或蛇颈龙（随机召唤），任一即可
+    hunter = w.entities.some((e) => (e.species === 'mosasaurus' || e.species === 'plesiosaurus') && e.alive);
   }
-  return { deep, perched, mosa };
+  return { deep, perched, hunter };
 });
 
 // ---------------- 阶段 4：恐龙图鉴 ----------------
@@ -1132,6 +1133,22 @@ const seasonState = await page.evaluate(() => {
   return { winterId, winterTint, autumnId, summerCleared };
 });
 
+// 蛇颈龙：放进深水 → 跑游泳 AI（含跃出捕翼龙的 breach 分支）、贴近水面、不报错
+const plesioSwim = await page.evaluate(async () => {
+  const w = window.__world;
+  w.restoreWorld({ preset: 'islands', skyIndex: 0, entities: [] }); // 群岛有大片深水
+  let dp = null;
+  for (let x = -44; x <= 44 && !dp; x += 2) {
+    for (let z = -44; z <= 44; z += 2) { if (w.terrain.getHeightAt(x, z) < w.seaLevel - 1) { dp = { x, z }; break; } }
+  }
+  if (!dp) return { noWater: true, swimming: true, nearSurface: true };
+  w.placeEntity(dp, 'plesiosaurus');
+  await new Promise((r) => setTimeout(r, 1200));
+  const e = [...w.entities].reverse().find((x) => x.species === 'plesiosaurus' && x.alive);
+  const y = e ? e.object3d.position.y : -99;
+  return { noWater: false, swimming: !!(e && e.swimming), nearSurface: Math.abs(y - w.seaLevel) < 1.2 };
+});
+
 // 拍照相册：拍一张 → 相册多一张拍立得（dataURL）；模态可开关
 const photoState = await page.evaluate(() => {
   const w = window.__world;
@@ -1286,7 +1303,8 @@ console.log('after restore:', afterRestore);
 console.log('corrupt save state:', corruptState);
 console.log('night sleep:', sleepState);
 console.log('pet click:', petTarget.lastPetBefore, '->', petResult);
-console.log('pterosaur roost + mosasaurus predator:', roostPredator);
+console.log('pterosaur roost + sea predator:', roostPredator);
+console.log('plesiosaurus swims:', plesioSwim);
 console.log('no cannibalism (same-species safe):', noCannibalism);
 console.log('nest on land (not in water):', nestLand);
 console.log('dino-to-dino play:', playState);
@@ -1479,8 +1497,8 @@ if (!roostPredator.perched) {
   console.error('\n❌ pterosaurs did not roost (land to sleep) at night', roostPredator);
   process.exit(1);
 }
-if (roostPredator.deep && !roostPredator.mosa) {
-  console.error('\n❌ mosasaurus predator did not auto-spawn when pterosaurs grew numerous', roostPredator);
+if (roostPredator.deep && !roostPredator.hunter) {
+  console.error('\n❌ sea predator (mosasaurus/plesiosaurus) did not auto-spawn when pterosaurs grew numerous', roostPredator);
   process.exit(1);
 }
 if (!noCannibalism.babyTrexAlive || noCannibalism.raptorAlive) {
@@ -1552,6 +1570,10 @@ if (!dressState.changed || !dressState.hasMesh || dressState.savedAcc !== 1 ||
 if (!photoState.visible || !photoState.ok || photoState.count !== 1 || !photoState.isImg ||
     photoState.cards !== 1 || !photoState.closed) {
   console.error('\n❌ photo album take/store/render/close broken', photoState);
+  process.exit(1);
+}
+if (!plesioSwim.swimming || !plesioSwim.nearSurface) {
+  console.error('\n❌ plesiosaurus did not swim near the surface (swimming AI broken)', plesioSwim);
   process.exit(1);
 }
 if (!raptorUnlockedByFeed) {

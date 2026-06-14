@@ -894,33 +894,35 @@ const ctx = {
 const clock = new Clock(timeOfDay); // 左下角卡通时钟（表盘 + 数字）
 const frameClock = new THREE.Clock();
 
-// 生态保障：翼龙变多且有深水时，自动游来一只沧龙当天敌（翼龙唯一的天敌）。
-// 节流到 ~3s 一次；沧龙的 breach 会捕食低空俯冲的翼龙，配合翼龙繁殖软上限抑制无限增长。
+// 生态保障：翼龙变多且有深水时，自动游来一只水中天敌（沧龙或蛇颈龙；二者都会 breach 捕食翼龙）。
+// 节流到 ~3s 一次；天敌跃出水面扑食低空俯冲的翼龙，配合翼龙繁殖软上限抑制无限增长。
 const PTEROSAUR_PRESSURE = 4; // 翼龙达到此数量才召唤天敌
-const MOSA_CAP = 1; // 同时最多自动生成的沧龙数
+const SEA_HUNTERS = ['mosasaurus', 'plesiosaurus']; // 翼龙的水中天敌：跃出水面扑食低空俯冲的翼龙
+const HUNTER_CAP = 1; // 同时最多自动生成的水中天敌数（玩家自己放的也计入，避免冗余召唤）
 let predatorTimer = 4;
 function maintainPredators(dt) {
   predatorTimer -= dt;
   if (predatorTimer > 0) return;
   predatorTimer = 3;
   let pteros = 0;
-  let mosas = 0;
+  let hunters = 0;
   for (const e of entities) {
     if (!e.alive || e.consumed) continue;
     if (e.species === 'pterosaur') pteros++;
-    else if (e.species === 'mosasaurus') mosas++;
+    else if (e.swimming) hunters++; // 沧龙 / 蛇颈龙 都算水中天敌
   }
-  if (pteros < PTEROSAUR_PRESSURE || mosas >= MOSA_CAP) return;
+  if (pteros < PTEROSAUR_PRESSURE || hunters >= HUNTER_CAP) return;
   if (aliveDinoCount() >= quality.dinoCap) return;
   const point = deepWaterTarget(terrain);
   if (!point) return; // 没深水：没法游进来
-  const w = createDinosaur('mosasaurus');
+  const kind = SEA_HUNTERS[(Math.random() * SEA_HUNTERS.length) | 0]; // 随机来沧龙或蛇颈龙
+  const w = createDinosaur(kind);
   addEntity(w, new THREE.Vector3(point.x, SEA_LEVEL, point.z));
   audio.playSplash();
   particles.burst({ x: point.x, y: SEA_LEVEL + 0.2, z: point.z }, {
     count: 16, colors: ['#bfeaff', '#ffffff', '#9fd8f5'], speed: 2.6, gravity: 9, life: 0.6, size: 0.16,
   });
-  bus.emit('place', { kind: 'mosasaurus' }); // 标记图鉴「👀 见过沧龙」
+  bus.emit('place', { kind }); // 标记图鉴「👀 见过这只水中天敌」
 }
 
 let fireflyTimer = 0; // 黄昏/夜晚萤火虫投放节拍
