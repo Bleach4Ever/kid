@@ -1133,20 +1133,26 @@ const seasonState = await page.evaluate(() => {
   return { winterId, winterTint, autumnId, summerCleared };
 });
 
-// 空中氛围：白天滋生蝴蝶（陆地上空）+ 可手动放飞一群鸟；纯装饰、不进 entities
+// 空中氛围：白天蝴蝶绕花丛飞 + 可手动放飞一群鸟；纯装饰、不进 entities
 const ambientState = await page.evaluate(async () => {
   const w = window.__world;
-  w.restoreWorld({ preset: 'park', skyIndex: 0, entities: [] });
+  w.restoreWorld({ preset: 'park', skyIndex: 0, entities: [
+    { k: 'flower', x: 6, z: 6 }, { k: 'flower', x: 7, z: 5 }, { k: 'flower', x: 5, z: 7 },
+  ] });
   w.timeOfDay.restore(12); w.sky.snapTo(12);
-  w.ambientLife.setPreset();
+  const al = w.ambientLife; al.setPreset();
   const eBefore = w.entities.length;
-  // 快速催生几只（绕过 1.2s 节流）
-  for (let i = 0; i < 8; i++) w.ambientLife._spawnButterfly();
-  w.ambientLife.update(0.1, w.ctx);
-  const butterflies = w.ambientLife.butterflies.length;
-  w.ambientLife._launchFlock();
-  const flock = !!w.ambientLife.flock;
-  return { butterflies, flock, entitiesUnchanged: w.entities.length === eBefore };
+  al.scanTimer = 0; // 强制本次 update 立刻刷新花缓存（实游戏里每 1.2s 自动刷）
+  al.update(0.1, w.ctx);
+  const flowersSeen = al.flowers.length;
+  for (let i = 0; i < 8; i++) al._spawnButterfly();
+  al.update(0.1, w.ctx);
+  const butterflies = al.butterflies.length;
+  // 蝴蝶的目标应落在某朵花附近（绕花丛飞）
+  const nearFlower = al.butterflies.some((b) => al.flowers.some((f) => Math.hypot(b.tx - f.x, b.tz - f.z) < 1.3));
+  al._launchFlock();
+  const flock = !!al.flock;
+  return { butterflies, flowersSeen, nearFlower, flock, entitiesUnchanged: w.entities.length === eBefore };
 });
 
 // 蛇颈龙：放进深水 → 跑游泳 AI（含跃出捕翼龙的 breach 分支）、贴近水面、不报错
@@ -1593,8 +1599,9 @@ if (!plesioSwim.swimming || !plesioSwim.nearSurface) {
   console.error('\n❌ plesiosaurus did not swim near the surface (swimming AI broken)', plesioSwim);
   process.exit(1);
 }
-if (ambientState.butterflies < 1 || !ambientState.flock || !ambientState.entitiesUnchanged) {
-  console.error('\n❌ ambient sky life (butterflies/flock) broken or leaked into entities', ambientState);
+if (ambientState.butterflies < 1 || ambientState.flowersSeen < 3 || !ambientState.nearFlower ||
+    !ambientState.flock || !ambientState.entitiesUnchanged) {
+  console.error('\n❌ ambient sky life (butterflies seek flowers / flock) broken or leaked', ambientState);
   process.exit(1);
 }
 if (!raptorUnlockedByFeed) {

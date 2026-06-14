@@ -41,6 +41,7 @@ export class AmbientLife {
     this.flock = null;
     this.flockTimer = rnd(20, 50);
     this.scanTimer = 0;
+    this.flowers = []; // 缓存的花位置，蝴蝶绕着花丛飞（update 里每 ~1.2s 刷新）
     const low = quality?.tierName === 'low';
     this.maxBfly = low ? 4 : 8;
     this.maxDfly = low ? 2 : 5;
@@ -68,9 +69,19 @@ export class AmbientLife {
     }
     return null;
   }
+  // 蝴蝶目标：优先随机挑一朵花、在它周围小范围打转；没有花就退回随机陆地
+  _flowerTarget() {
+    if (this.flowers.length) {
+      const f = this.flowers[(Math.random() * this.flowers.length) | 0];
+      const x = Math.max(-BOUND, Math.min(BOUND, f.x + rnd(-0.9, 0.9)));
+      const z = Math.max(-BOUND, Math.min(BOUND, f.z + rnd(-0.9, 0.9)));
+      return { x, z };
+    }
+    return this._landSpot();
+  }
 
   _spawnButterfly() {
-    const spot = this._landSpot(); if (!spot) return;
+    const spot = this._flowerTarget(); if (!spot) return;
     const g = new THREE.Group();
     const wm = WING_MATS[(Math.random() * WING_MATS.length) | 0];
     const body = new THREE.Mesh(bflyBodyGeo, bflyBodyMat); g.add(body);
@@ -82,7 +93,7 @@ export class AmbientLife {
       pivot.add(wing); g.add(pivot); wings.push({ pivot, side });
     }
     const gy = this.terrain.getHeightAt(spot.x, spot.z);
-    g.position.set(spot.x, gy + rnd(0.6, 1.6), spot.z);
+    g.position.set(spot.x, gy + rnd(0.4, 1.0), spot.z);
     const s = rnd(0.7, 1.1); g.scale.setScalar(s);
     this.group.add(g);
     this.butterflies.push({ g, wings, phase: Math.random() * TAU, t: rnd(20, 40), tx: spot.x, tz: spot.z, retarget: 0 });
@@ -125,10 +136,14 @@ export class AmbientLife {
   update(dt, ctx) {
     const day = ctx.skyPhase === 'day';
 
-    // 蝴蝶：白天在陆地上空翩翩飞；天黑则逐只撤走
-    if (day && this.butterflies.length < this.maxBfly) {
-      this.scanTimer -= dt;
-      if (this.scanTimer <= 0) { this.scanTimer = 1.2; this._spawnButterfly(); if (this.dragonflies.length < this.maxDfly) this._spawnDragonfly(); }
+    // 每 ~1.2s 刷新一次花的位置缓存，并按需滋生蝴蝶/蜻蜓
+    this.scanTimer -= dt;
+    if (this.scanTimer <= 0) {
+      this.scanTimer = 1.2;
+      this.flowers = ctx.entities.filter((e) => e.kind === 'flower' && e.alive && !e.consumed)
+        .map((e) => ({ x: e.object3d.position.x, z: e.object3d.position.z }));
+      if (day && this.butterflies.length < this.maxBfly) this._spawnButterfly();
+      if (day && this.dragonflies.length < this.maxDfly) this._spawnDragonfly();
     }
     for (let i = this.butterflies.length - 1; i >= 0; i--) {
       const b = this.butterflies[i];
@@ -136,12 +151,12 @@ export class AmbientLife {
       const flap = 0.3 + Math.abs(Math.sin(b.phase)) * 1.0; // 上下扇翅
       b.wings[0].pivot.rotation.z = -flap; b.wings[1].pivot.rotation.z = flap;
       b.retarget -= dt;
-      if (b.retarget <= 0) { b.retarget = rnd(1.2, 2.6); const s = this._landSpot(); if (s) { b.tx = s.x; b.tz = s.z; } }
+      if (b.retarget <= 0) { b.retarget = rnd(1.0, 2.4); const s = this._flowerTarget(); if (s) { b.tx = s.x; b.tz = s.z; } }
       const p = b.g.position;
       const dx = b.tx - p.x, dz = b.tz - p.z, d = Math.hypot(dx, dz) || 1;
       p.x += (dx / d) * 1.3 * dt; p.z += (dz / d) * 1.3 * dt;
       const gy = this.terrain.getHeightAt(p.x, p.z);
-      p.y += ((gy + 1.0 + Math.sin(b.phase * 0.3) * 0.4) - p.y) * Math.min(1, dt * 2);
+      p.y += ((gy + 0.55 + Math.sin(b.phase * 0.3) * 0.3) - p.y) * Math.min(1, dt * 2); // 贴着花丛高度打转
       b.g.rotation.y = Math.atan2(dx, dz);
       if (b.t <= 0 || !day) { this.group.remove(b.g); this.butterflies.splice(i, 1); }
     }
