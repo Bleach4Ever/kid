@@ -1433,6 +1433,12 @@ export function createDinosaur(species, saved = null, opts = {}) {
       p.y = Math.max(ctx.seaLevel, ctx.terrain.getHeightAt(p.x, p.z)) + hop * wrapper.size * 0.4;
       group.rotation.y += dt * 2.4; // 轻轻转圈
       group.scale.set(visualScale * (1 + hop * 0.06), visualScale * (1 - hop * 0.05), visualScale * (1 + hop * 0.06));
+      // 偶尔迸出一两颗彩色音符般的小粒子，让派对更闪（节流避免刷爆共享粒子池）
+      if (ctx.particles && Math.random() < dt * 0.6) {
+        ctx.particles.burst({ x: p.x, y: p.y + wrapper.size * 1.5, z: p.z }, {
+          count: 2, colors: EMOTE_PALETTE.cheer, speed: 1.0, gravity: -0.8, life: 1.0, size: 0.16,
+        });
+      }
       return;
     }
 
@@ -2129,6 +2135,13 @@ export function createDinosaur(species, saved = null, opts = {}) {
       Math.hypot(wanderTarget.x - group.position.x, wanderTarget.z - group.position.z) < 0.8
     ) {
       wanderTarget = chooseLandTarget(ctx); // 到达或被水挡住 → 转身往内陆重选
+      // 好朋友爱黏在一起：重选目标时多半挪到就近同伴身边（情感回报，温和不强制）
+      if (wrapper.isBestFriend && socialNeighbor && socialNeighbor.alive && !socialNeighbor.consumed && Math.random() < 0.5) {
+        const np = socialNeighbor.object3d.position;
+        const fx = clamp(np.x + (Math.random() - 0.5) * 4, -BOUND, BOUND);
+        const fz = clamp(np.z + (Math.random() - 0.5) * 4, -BOUND, BOUND);
+        if (ctx.terrain.getHeightAt(fx, fz) > SEA_LEVEL + 0.15) wanderTarget = { x: fx, z: fz };
+      }
     }
     moveToward(wanderTarget, dt, ctx.terrain);
   };
