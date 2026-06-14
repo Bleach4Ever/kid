@@ -15,10 +15,11 @@ export const PETAL_COLORS = ['#ff8fb1', '#ffd45e', '#b58cff', '#ff7a7a', '#7ad7f
 const CENTER_COLOR = '#ffe27a';
 const STEM_COLOR = '#5fb85f';
 
-const treeMat = new THREE.MeshStandardMaterial({
+// 共享材质导出：季节系统按季轻移 .color 乘子（乘在顶点色上），整片植被随季换装，零几何重建
+export const treeMat = new THREE.MeshStandardMaterial({
   vertexColors: true, flatShading: true, roughness: 0.95,
 });
-const flowerMat = new THREE.MeshStandardMaterial({
+export const flowerMat = new THREE.MeshStandardMaterial({
   vertexColors: true, flatShading: true, roughness: 0.75,
 });
 

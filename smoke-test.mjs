@@ -1118,6 +1118,20 @@ const biomeState = await page.evaluate(() => {
   return { snowPreset, snowEntities, snowTinted, beachPreset, beachWater };
 });
 
+// 四季：跳到冬天 → 地形叠季节色 + 植被乘色 + 落雪粒子；夏天清空叠色
+const seasonState = await page.evaluate(() => {
+  const w = window.__world;
+  w.seasons.set(3); // 冬天
+  const winterId = w.seasons.current.id;
+  const winterTint = !!w.terrain._seasonTint;
+  w.seasons.update(0.4); // 触发落物，不应报错
+  w.seasons.set(2); // 秋天
+  const autumnId = w.seasons.current.id;
+  w.seasons.set(1); // 还原夏天（中性）
+  const summerCleared = !w.terrain._seasonTint;
+  return { winterId, winterTint, autumnId, summerCleared };
+});
+
 // ---------------- 阶段 9：健壮性 + PWA（刻意制造错误的段落必须放在最后） ----------------
 // 此前的完整流程必须零报错；从这里开始的错误是测试自己制造的
 const cleanConsoleErrors = consoleErrors.length;
@@ -1219,6 +1233,7 @@ console.log('dance party event:', danceParty);
 console.log('parade follow-the-leader:', paradeState);
 console.log('sticker book:', stickerState);
 console.log('new biomes (snow/beach):', biomeState);
+console.log('seasons cycle:', seasonState);
 console.log('pedia unlock:', pediaUnlock);
 console.log('pedia modal:', pediaModal);
 console.log('pedia close + place:', beforePlaceCount, '->', afterPlaceCount);
@@ -1445,6 +1460,11 @@ if (!stickerState.earnedBefriend || !stickerState.badgeOn || stickerState.drumBe
 if (biomeState.snowPreset !== 'snow' || biomeState.snowEntities < 1 || !biomeState.snowTinted ||
     biomeState.beachPreset !== 'beach' || biomeState.beachWater < 1) {
   console.error('\n❌ new biomes (snow/beach) did not generate terrain + entities', biomeState);
+  process.exit(1);
+}
+if (seasonState.winterId !== 'winter' || !seasonState.winterTint ||
+    seasonState.autumnId !== 'autumn' || !seasonState.summerCleared) {
+  console.error('\n❌ seasons did not tint/cycle correctly', seasonState);
   process.exit(1);
 }
 if (!raptorUnlockedByFeed) {

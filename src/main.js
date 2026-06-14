@@ -35,6 +35,7 @@ import { createEgg, createNest as createNestEntity, createPoop, createMysteryEgg
 import { rollVariant, VARIANTS } from './entities/Variants.js';
 import { MysteryEggs } from './systems/MysteryEggs.js';
 import { SeaLife } from './systems/SeaLife.js';
+import { Seasons } from './systems/Seasons.js';
 import { SEA_BUILDERS, SEABED_KINDS, deepWaterTarget } from './entities/SeaCreatures.js';
 import { TimeOfDay } from './systems/TimeOfDay.js';
 import { Clock } from './ui/Clock.js';
@@ -476,6 +477,7 @@ function spawnSeaCreature(kind) {
   return wrapper;
 }
 const seaLife = new SeaLife({ terrain, quality, spawnCreature: spawnSeaCreature });
+const seasons = new Seasons({ terrain, particles, bus }); // 四季缓慢轮转（春花/秋叶/冬雪）
 
 function spawnPoop(dinosaur) {
   const direction = new THREE.Vector3(0, 0, -1)
@@ -921,6 +923,7 @@ function loop() {
     }
     if (gameStarted) mysteryEggs.update(dt); // 开始页期间不投放神秘蛋
     if (gameStarted) seaLife.update(dt); // 开始页期间不刷海洋生物
+    if (gameStarted) seasons.update(dt); // 四季轮转 + 季节落物
     if (gameStarted) maintainPredators(dt); // 翼龙多了就召唤沧龙天敌
     particles.update(dt);
     for (const e of entities) e.update(dt, ctx);
@@ -965,6 +968,7 @@ window.__world = {
   unlocksSys,
   mysteryEggs,
   seaLife,
+  seasons,
   timeOfDay,
   clock,
   variants: { roll: rollVariant, VARIANTS },
